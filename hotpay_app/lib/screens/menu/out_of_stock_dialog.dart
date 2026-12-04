@@ -363,7 +363,7 @@ class OutOfStockDialog extends StatelessWidget {
       child: Row(
         children: [
           AppImage(
-            assetPath: rec.imageAsset,
+            assetPath: rec.photo,
             placeholderLabel: rec.name,
             width: 56,
             height: 56,

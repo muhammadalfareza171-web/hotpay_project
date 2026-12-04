@@ -1,3 +1,5 @@
+import '../core/utils/food_images.dart';
+
 class MenuItem {
   final String id;
   final String name;
@@ -15,6 +17,9 @@ class MenuItem {
   final String cookTime;
   final String hygieneSpec;
   final String noticeText;
+
+  /// Foto yang dipakai di layar: sesuai nama menu yang dipesan.
+  String get photo => FoodImages.resolve(name, imageAsset);
 
   const MenuItem({
     required this.id,

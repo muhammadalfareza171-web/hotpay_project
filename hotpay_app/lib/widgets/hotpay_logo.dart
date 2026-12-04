@@ -11,6 +11,10 @@ class HotPayLogo extends StatelessWidget {
   static const String logoAsset = 'assets/images/logo_hotpay.png';
 
   final bool showSubtitle;
+
+  /// Teks di bawah nama; kosongkan untuk memakai "HOT FOOD VENDING MESIN".
+  final String? subtitle;
+  final Color? subtitleColor;
   final double iconSize;
   final double fontSize;
   final Color? textColor;
@@ -28,6 +32,8 @@ class HotPayLogo extends StatelessWidget {
   const HotPayLogo({
     super.key,
     this.showSubtitle = true,
+    this.subtitle,
+    this.subtitleColor,
     this.iconSize = 28,
     this.fontSize = 20,
     this.textColor,
@@ -105,11 +111,11 @@ class HotPayLogo extends StatelessWidget {
             ),
             if (showSubtitle)
               Text(
-                'HOT FOOD VENDING MESIN',
+                subtitle ?? 'HOT FOOD VENDING MESIN',
                 style: TextStyle(
                   fontSize: fontSize * 0.42,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textMuted,
+                  color: subtitleColor ?? AppColors.textMuted,
                   letterSpacing: 0.6,
                 ),
               ),

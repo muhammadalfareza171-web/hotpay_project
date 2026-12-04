@@ -85,7 +85,7 @@ class OrderCompletedScreen extends StatelessWidget {
                 child: Stack(
                   children: [
                     AppImage(
-                      assetPath: foodItem.imageAsset,
+                      assetPath: foodItem.photo,
                       placeholderLabel: foodItem.name,
                       width: double.infinity,
                       height: 160,

@@ -159,7 +159,7 @@ class PaymentSuccessDialog extends StatelessWidget {
               child: Row(
                 children: [
                   AppImage(
-                    assetPath: item.imageAsset,
+                    assetPath: item.photo,
                     placeholderLabel: item.name,
                     width: 48,
                     height: 48,
@@ -478,7 +478,7 @@ class PaymentSuccessScreen extends StatelessWidget {
                       Row(
                         children: [
                           AppImage(
-                            assetPath: item.imageAsset,
+                            assetPath: item.photo,
                             placeholderLabel: item.name,
                             width: 52,
                             height: 52,

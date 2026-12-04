@@ -415,7 +415,7 @@ class _MenuScreenState extends State<MenuScreen> {
               width: 104,
               height: 104,
               child: AppImage(
-                assetPath: item.imageAsset,
+                assetPath: item.photo,
                 placeholderLabel: item.name,
                 width: 104,
                 height: 104,

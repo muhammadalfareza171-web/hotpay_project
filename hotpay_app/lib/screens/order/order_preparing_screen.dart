@@ -7,6 +7,7 @@ import '../../core/utils/active_order.dart';
 import '../../core/utils/session.dart';
 import '../../core/utils/order_session.dart';
 import '../../models/menu_item.dart';
+import '../../widgets/app_image.dart';
 import '../../widgets/hotpay_app_bar.dart';
 
 class OrderPreparingScreen extends StatefulWidget {
@@ -31,6 +32,7 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
   Timer? _poller;
   bool _serverDone = false;
   bool _failed = false;
+  num? _currentTemp; // suhu asli dari mesin bila server mengirimnya
 
   late AnimationController _animController;
   late AnimationController _progressController;
@@ -104,6 +106,8 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
     final proc = st['process'] is Map ? Map<String, dynamic>.from(st['process'] as Map) : null;
     final procStatus = proc?['status']?.toString();
     final trx = st['transaction_status']?.toString();
+    final temp = proc?['temperature'];
+    if (temp is num && temp != _currentTemp) setState(() => _currentTemp = temp);
 
     if (procStatus == 'ready_for_pickup' || procStatus == 'completed' || trx == 'completed') {
       final fresh = await ApiService.getOrder(code);
@@ -176,6 +180,7 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
       appBar: const HotPayAppBar(
         showBackButton: false,
         showProfile: true,
+        logoSubtitle: 'PESANAN DI PROSES',
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -345,17 +350,15 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
       ),
       child: Row(
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFEEE3),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.ramen_dining_rounded,
-              color: AppColors.primaryDark,
-              size: 26,
+          // Foto makanan sesuai menu yang dipesan
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: AppImage(
+              assetPath: item.photo,
+              width: 52,
+              height: 52,
+              fit: BoxFit.cover,
+              placeholderLabel: item.name,
             ),
           ),
           const SizedBox(width: 12),
@@ -416,7 +419,7 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
                           Icon(Icons.circle, size: 7, color: AppColors.primaryDark),
                           SizedBox(width: 4),
                           Text(
-                            'Memasak',
+                            'Menyiapkan',
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w800,
@@ -430,7 +433,7 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${OrderSession.slot} • ${OrderSession.quantity} porsi',
+                  OrderSession.slot == '-' ? 'Menunggu slot mesin' : OrderSession.slot,
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: AppColors.textMuted,
@@ -569,7 +572,9 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Target 85°C',
+                        _currentTemp == null
+                            ? 'Target 85°C'
+                            : '${_currentTemp!.round()}°C / 85°C',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,

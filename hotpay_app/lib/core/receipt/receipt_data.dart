@@ -116,7 +116,7 @@ class ReceiptData {
               quantity: l.quantity,
               unitPrice: l.item.price,
               total: l.totalPrice,
-              imageUrl: l.item.imageAsset,
+              imageUrl: l.item.photo,
             ))
         .toList();
     final sum = lines.fold<int>(0, (a, l) => a + l.total);
@@ -161,7 +161,7 @@ class ReceiptData {
           quantity: qty,
           unitPrice: item.price,
           total: total,
-          imageUrl: item.imageAsset,
+          imageUrl: item.photo,
         ),
       ],
       total: total,

@@ -195,7 +195,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: AppImage(
-                                  assetPath: _item.imageAsset,
+                                  assetPath: _item.photo,
                                   placeholderLabel: _item.name,
                                   width: 70,
                                   height: 70,

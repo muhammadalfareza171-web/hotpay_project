@@ -76,7 +76,7 @@ class _MenuDetailSheetState extends State<MenuDetailSheet> {
                   minScale: 1,
                   maxScale: 4,
                   child: AppImage(
-                    assetPath: item.imageAsset,
+                    assetPath: item.photo,
                     placeholderLabel: item.name,
                     width: width,
                     height: width * 0.75,
@@ -207,7 +207,7 @@ class _MenuDetailSheetState extends State<MenuDetailSheet> {
                                   bottom: Radius.circular(24),
                                 ),
                                 child: AppImage(
-                                  assetPath: item.imageAsset,
+                                  assetPath: item.photo,
                                   placeholderLabel: item.name,
                                   width: double.infinity,
                                   height: 200,

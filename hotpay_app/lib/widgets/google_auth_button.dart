@@ -65,7 +65,7 @@ class GoogleAuthButton extends StatelessWidget {
                         'assets/images/google.jpeg',
                         width: 20,
                         height: 20,
-                        errorBuilder: (_, __, ___) => const Icon(
+                        errorBuilder: (context, error, stackTrace) => const Icon(
                           Icons.g_mobiledata_rounded,
                           size: 26,
                           color: Color(0xFF4285F4),

@@ -677,7 +677,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppImage(
-                  assetPath: item.imageAsset,
+                  assetPath: item.photo,
                   placeholderLabel: item.name,
                   width: 48,
                   height: 48,

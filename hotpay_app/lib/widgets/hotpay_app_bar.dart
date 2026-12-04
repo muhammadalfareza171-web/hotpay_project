@@ -15,6 +15,9 @@ class HotPayAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String? titleText;
   final String? subtitleText;
 
+  /// Teks kecil di bawah logo HotPay (mis. "PESANAN DI PROSES").
+  final String? logoSubtitle;
+
   const HotPayAppBar({
     super.key,
     this.showBackButton = true,
@@ -23,6 +26,7 @@ class HotPayAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.onProfileTap,
     this.titleText,
     this.subtitleText,
+    this.logoSubtitle,
   });
 
   @override
@@ -91,10 +95,13 @@ class HotPayAppBar extends StatelessWidget implements PreferredSizeWidget {
                           ),
                       ],
                     )
-                  : const HotPayLogo(
+                  : HotPayLogo(
                       iconSize: 24,
                       fontSize: 18,
                       showSubtitle: true,
+                      subtitle: logoSubtitle,
+                      subtitleColor:
+                          logoSubtitle == null ? null : const Color(0xFF6B5344),
                     ),
             ),
 
@@ -118,7 +125,7 @@ class HotPayAppBar extends StatelessWidget implements PreferredSizeWidget {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFC27838).withValues(alpha: 0.95),
+                        color: const Color(0xFF8A4B14),
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
