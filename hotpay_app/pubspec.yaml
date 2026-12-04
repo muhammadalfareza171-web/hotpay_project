@@ -1,5 +1,5 @@
 name: hotpay_app
-description: "HotPay - Hot Food Vending Machine Mobile Application"
+description: "HotPay - Sistem Pembayaran Digital Mesin Penjual Makanan Panas Otomatis"
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -15,6 +15,15 @@ dependencies:
   carousel_slider: ^5.1.2
   shared_preferences: ^2.5.3
   image_picker: ^1.2.4
+  google_sign_in: ^7.0.0
+  google_sign_in_web: ^1.1.0
+  qr_flutter: ^4.1.0
+  # E-struk: buat PDF, simpan/unduh, dan bagikan
+  pdf: ^3.11.3
+  share_plus: ^11.0.0
+  path_provider: ^2.1.5
+  url_launcher: ^6.3.1
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:

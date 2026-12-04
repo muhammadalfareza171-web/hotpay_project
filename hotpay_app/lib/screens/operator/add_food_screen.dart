@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../core/services/api_service.dart';
+import '../../core/theme/app_colors.dart';
 
 class AddFoodScreen extends StatefulWidget {
   const AddFoodScreen({super.key});
@@ -14,13 +17,109 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
   int _targetTemp = 85; // Default Suhu Panas Maks
   bool _showInMenu = true;
   bool _autoAlert = true;
-  String _selectedSlot = 'Slot Baki A1';
+  int? _selectedSlotId;
+  List<Map<String, dynamic>> _slots = [];
+  bool _saving = false;
+  Uint8List? _image;
+
+  final _name = TextEditingController();
+  final _desc = TextEditingController();
+  final _prep = TextEditingController(text: '180');
+  final _portion = TextEditingController();
+  final _price = TextEditingController();
+  final _capacity = TextEditingController();
+  final _threshold = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSlots();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_name, _desc, _prep, _portion, _price, _capacity, _threshold]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  /// Slot nyata dari database (termasuk yang masih kosong).
+  Future<void> _loadSlots() async {
+    final slots = await ApiService.getOperatorSlots();
+    if (!mounted) return;
+    setState(() {
+      _slots = slots;
+      if (slots.isNotEmpty) {
+        final empty = slots.where((s) => s['is_empty'] == true).toList();
+        _selectedSlotId = ((empty.isNotEmpty ? empty.first : slots.first)['slot_id'] as num).toInt();
+      }
+    });
+  }
+
+  Future<void> _pickImage() async {
+    try {
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1000, imageQuality: 85);
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (mounted) setState(() => _image = bytes);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tidak bisa membuka galeri.')));
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    final name = _name.text.trim();
+    final price = int.tryParse(_price.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    String? error;
+    if (name.length < 3) {
+      error = 'Nama menu minimal 3 karakter';
+    } else if (price == null || price <= 0) {
+      error = 'Harga jual belum valid';
+    } else if (_selectedSlotId == null) {
+      error = 'Pilih slot baki terlebih dahulu';
+    }
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+
+    setState(() => _saving = true);
+    final fields = <String, String>{
+      'product_name': name,
+      'category': _selectedCategory,
+      'description': _desc.text.trim(),
+      'price': '$price',
+      'slot_id': '$_selectedSlotId',
+      'target_temp': '$_targetTemp',
+      'is_active': _showInMenu ? '1' : '0',
+    };
+    final prep = int.tryParse(_prep.text.trim());
+    if (prep != null) fields['prep_time_sec'] = '$prep';
+    if (_portion.text.trim().isNotEmpty) fields['portion_size'] = _portion.text.trim();
+    final cap = int.tryParse(_capacity.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    if (cap != null && cap > 0) fields['capacity'] = '$cap';
+    final thr = int.tryParse(_threshold.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    if (thr != null) fields['low_stock_threshold'] = '$thr';
+
+    final res = await ApiService.operatorAddProduct(fields: fields, image: _image);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message), backgroundColor: Colors.red));
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context, true);
+    messenger.showSnackBar(const SnackBar(content: Text('Menu baru berhasil disimpan. Isi stoknya lewat Restok.'), backgroundColor: Colors.green));
+  }
 
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
-        statusBarColor: Color(0xD9EAEDFF),
+        statusBarColor: AppColors.header,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
       ),
@@ -32,7 +131,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
             // 1. App Bar Dengan Header Menyatu Penuh
             // ==========================================
             Container(
-              color: const Color(0xD9EAEDFF),
+              color: AppColors.header,
               child: SafeArea(
                 bottom: false,
                 child: Padding(
@@ -84,7 +183,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                         children: [
                           const Icon(Icons.important_devices, size: 14, color: Color(0xFF8D3B00)),
                           const SizedBox(width: 4),
-                          const Expanded(child: Text('Kios #VM001 • Modul Pemanas & Baki', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF8D3B00)))),
+                          const Expanded(child: Text('Modul Pemanas & Baki Kios', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF8D3B00)))),
                           Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: const Color(0xFFFFE0B2), borderRadius: BorderRadius.circular(8)), child: const Text('Mode Registrasi', style: TextStyle(color: Color(0xFFD84315), fontSize: 10, fontWeight: FontWeight.bold))),
                         ],
                       ),
@@ -105,12 +204,12 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                             children: [
                               Container(padding: const EdgeInsets.all(16), decoration: const BoxDecoration(color: Color(0xFFE8EEFE), shape: BoxShape.circle), child: const Icon(Icons.image_outlined, size: 32, color: Color(0xFFD84315))),
                               const SizedBox(height: 16),
-                              const Text('Unggah Foto Makanan Kios', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
+                              Text(_image == null ? 'Unggah Foto Makanan Kios' : 'Foto dipilih ✓', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
                               const SizedBox(height: 4),
                               const Text('Format JPG/PNG rasio 1:1, min. 600x600 px.', style: TextStyle(fontSize: 11, color: Colors.black54)),
                               const SizedBox(height: 16),
                               ElevatedButton.icon(
-                                onPressed: () {},
+                                onPressed: _pickImage,
                                 icon: const Icon(Icons.upload_file, size: 16, color: Color(0xFF8D3B00)),
                                 label: const Text('Pilih dari Galeri / Kamera', style: TextStyle(color: Color(0xFF8D3B00), fontSize: 12, fontWeight: FontWeight.bold)),
                                 style: ElevatedButton.styleFrom(backgroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: Colors.grey.shade300))),
@@ -130,7 +229,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _buildLabelRow('Nama Menu Hidangan', true, 'Maks. 40 Karakter'),
-                            _buildTextField('Contoh: Nasi Goreng Spesial Kios / Mie Ayam'),
+                            _buildTextField('Contoh: Nasi Goreng Spesial Kios / Mie Ayam', controller: _name, maxLength: 40),
                             const SizedBox(height: 16),
                             _buildLabelRow('Kategori Mesin Penyajian', true, ''),
                             Row(
@@ -142,7 +241,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                             ),
                             const SizedBox(height: 16),
                             _buildLabelRow('Deskripsi Singkat untuk Konsumen', false, '0/150'),
-                            _buildTextField('Jelaskan cita rasa makanan, bahan utama, dan keistimewaan hidangan....', maxLines: 3),
+                            _buildTextField('Jelaskan cita rasa makanan, bahan utama, dan keistimewaan hidangan....', maxLines: 3, controller: _desc),
                             const SizedBox(height: 16),
                             _buildLabelRow('Label Spesial Kios', false, ''),
                             Container(
@@ -171,9 +270,9 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                           children: [
                             Row(
                               children: [
-                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_buildLabelRow('Estimasi Waktu Saji', true, ''), _buildTextField('180', suffix: 'Detik')])),
+                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_buildLabelRow('Estimasi Waktu Saji', true, ''), _buildTextField('180', suffix: 'Detik', controller: _prep, number: true)])),
                                 const SizedBox(width: 16),
-                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_buildLabelRow('Ukuran Porsi Standar', true, ''), _buildTextField('1 Mangkok (350g)')])),
+                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_buildLabelRow('Ukuran Porsi Standar', true, ''), _buildTextField('1 Mangkok (350g)', controller: _portion)])),
                               ],
                             ),
                             const SizedBox(height: 16),
@@ -212,7 +311,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _buildLabelRow('Harga Jual Kios', true, ''),
-                            _buildTextField('18000', prefix: 'Rp   '),
+                            _buildTextField('18000', prefix: 'Rp   ', controller: _price, number: true),
                           ],
                         ),
                       ),
@@ -230,26 +329,31 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                             _buildLabelRow('Slot Baki Internal Kiosk', true, ''),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 16),
-                              decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(12)),
+                              decoration: BoxDecoration(color: AppColors.surfaceSecondary, borderRadius: BorderRadius.circular(12)),
                               child: DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: _selectedSlot,
+                                child: DropdownButton<int>(
+                                  value: _selectedSlotId,
                                   isExpanded: true,
+                                  hint: const Text('Memuat slot...'),
                                   icon: const Icon(Icons.keyboard_arrow_down, color: Colors.black54),
                                   style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87),
-                                  items: ['Slot Baki A1', 'Slot Baki A2', 'Slot Baki B1', 'Slot Baki B2'].map((String value) {
-                                    return DropdownMenuItem<String>(value: value, child: Text(value));
+                                  items: _slots.map((sl) {
+                                    final empty = sl['is_empty'] == true;
+                                    return DropdownMenuItem<int>(
+                                      value: (sl['slot_id'] as num).toInt(),
+                                      child: Text('Slot ${sl['slot_code']} • ${empty ? 'kosong' : sl['product_name']}', overflow: TextOverflow.ellipsis),
+                                    );
                                   }).toList(),
-                                  onChanged: (newValue) => setState(() => _selectedSlot = newValue!),
+                                  onChanged: (v) => setState(() => _selectedSlotId = v),
                                 ),
                               ),
                             ),
                             const SizedBox(height: 16),
                             Row(
                               children: [
-                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_buildLabelRow('Kapasitas Baki', false, ''), _buildTextField('Contoh: 12 Pack')])),
+                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_buildLabelRow('Kapasitas Baki', false, ''), _buildTextField('Contoh: 12', controller: _capacity, number: true)])),
                                 const SizedBox(width: 16),
-                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_buildLabelRow('Ambang Restok Kritis', false, ''), _buildTextField('Contoh: 3 Pack')])),
+                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_buildLabelRow('Ambang Restok Kritis', false, ''), _buildTextField('Contoh: 3', controller: _threshold, number: true)])),
                               ],
                             ),
                             const SizedBox(height: 20),
@@ -280,7 +384,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                                           duration: const Duration(milliseconds: 200),
                                           height: 12,
                                           decoration: BoxDecoration(
-                                            color: _targetTemp >= 55 ? const Color(0xFFFF6B00) : const Color(0xFFF3F4F6), 
+                                            color: _targetTemp >= 55 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary, 
                                             borderRadius: const BorderRadius.only(topLeft: Radius.circular(6), bottomLeft: Radius.circular(6))
                                           ),
                                         ),
@@ -301,7 +405,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                                           duration: const Duration(milliseconds: 200),
                                           height: 12,
                                           decoration: BoxDecoration(
-                                            color: _targetTemp >= 68 ? const Color(0xFFFF6B00) : const Color(0xFFF3F4F6)
+                                            color: _targetTemp >= 68 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary
                                           ),
                                         ),
                                         const SizedBox(height: 8),
@@ -321,7 +425,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                                           duration: const Duration(milliseconds: 200),
                                           height: 12,
                                           decoration: BoxDecoration(
-                                            color: _targetTemp == 85 ? const Color(0xFFFF6B00) : const Color(0xFFF3F4F6), 
+                                            color: _targetTemp == 85 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary, 
                                             borderRadius: const BorderRadius.only(topRight: Radius.circular(6), bottomRight: Radius.circular(6))
                                           ),
                                         ),
@@ -411,7 +515,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                         width: double.infinity,
                         height: 56,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(colors: [Color(0xFFFF7A00), Color(0xFFFF5C00)]),
+                          gradient: const LinearGradient(colors: [Color(0xFFFF7A00), AppColors.primary]),
                           borderRadius: BorderRadius.circular(28),
                           boxShadow: [BoxShadow(color: const Color(0xFFFF6B00).withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 6))],
                         ),
@@ -419,10 +523,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                           color: Colors.transparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(28),
-                            onTap: () {
-                              Navigator.pop(context);
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Menu Baru Berhasil Diaktifkan di Kios!'), backgroundColor: Colors.green));
-                            },
+                            onTap: _submit,
                             child: const Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -510,8 +611,12 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
     );
   }
 
-  Widget _buildTextField(String hint, {String? prefix, String? suffix, int maxLines = 1}) {
+  Widget _buildTextField(String hint, {String? prefix, String? suffix, int maxLines = 1, TextEditingController? controller, bool number = false, int? maxLength}) {
     return TextField(
+      controller: controller,
+      keyboardType: number ? TextInputType.number : null,
+      inputFormatters: number ? [FilteringTextInputFormatter.digitsOnly] : null,
+      maxLength: maxLength,
       maxLines: maxLines,
       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
       decoration: InputDecoration(
@@ -519,10 +624,11 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
         hintStyle: TextStyle(color: Colors.grey.shade400, fontWeight: FontWeight.normal),
         prefixText: prefix,
         prefixStyle: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 14),
+        counterText: '',
         suffixText: suffix,
         suffixStyle: const TextStyle(color: Color(0xFFD84315), fontWeight: FontWeight.bold, fontSize: 12),
         filled: true,
-        fillColor: const Color(0xFFF3F4F6),
+        fillColor: AppColors.surfaceSecondary,
         contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFFF6B00), width: 1.5)),
@@ -538,7 +644,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFE8EEFE) : const Color(0xFFF3F4F6),
+          color: isSelected ? const Color(0xFFE8EEFE) : AppColors.surfaceSecondary,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: isSelected ? Colors.blue.shade200 : Colors.transparent),
         ),

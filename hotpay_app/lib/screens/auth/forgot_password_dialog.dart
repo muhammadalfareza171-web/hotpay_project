@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../core/services/api_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../widgets/auth_widgets.dart';
 
@@ -26,7 +27,7 @@ class ForgotPasswordDialog extends StatefulWidget {
 class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
   static const int _otpSeconds = 60;
   static const Color _green = Color(0xFF047857);
-  static const Color _greenBg = Color(0xFFDCFCE7);
+  static const Color _greenBg = AppColors.kioskBannerBorder;
   static const Color _red = Color(0xFFDC2626);
 
   int _step = 1; // 1: nomor, 2: otp, 3: sandi baru, 4: berhasil
@@ -93,12 +94,23 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     });
   }
 
-  void _sendOtp() {
+  bool _busy = false;
+
+  Future<void> _sendOtp() async {
+    if (_busy) return;
     if (!isValidPhone(_phoneNormalized)) {
       showAuthSnack(context, 'Masukkan nomor WhatsApp yang valid');
       return;
     }
-    // BACKEND: minta server mengirim OTP pemulihan ke WhatsApp.
+    // Server mengirim OTP lewat Fonnte. Respons sengaja seragam (nomor terdaftar tidak dibocorkan).
+    setState(() => _busy = true);
+    final res = await ApiService.forgotPassword(phone: _phoneNormalized);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (res['success'] != true) {
+      showAuthSnack(context, res['message']?.toString() ?? 'Gagal mengirim kode OTP.');
+      return;
+    }
     _otpController.clear();
     setState(() => _step = 2);
     _startTimer();
@@ -114,12 +126,17 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     SystemChannels.textInput.invokeMethod('TextInput.show');
   }
 
-  void _resendOtp() {
-    // BACKEND: panggil API kirim ulang OTP via WhatsApp (belum diimplementasi).
+  Future<void> _resendOtp() async {
+    final res = await ApiService.forgotPassword(phone: _phoneNormalized);
+    if (!mounted) return;
+    if (res['success'] != true) {
+      showAuthSnack(context, res['message']?.toString() ?? 'Gagal mengirim ulang kode.');
+      return;
+    }
     _otpController.clear();
     _startTimer();
     _focusOtp();
-    showAuthSnack(context, 'Kode baru telah dikirim');
+    showAuthSnack(context, 'Jika nomor terdaftar, kode baru telah dikirim');
   }
 
   void _verifyOtp() {
@@ -131,7 +148,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
       showAuthSnack(context, 'Kode sudah kedaluwarsa, kirim ulang kode');
       return;
     }
-    // BACKEND: verifikasi OTP ke server.
+    // Kode diperiksa server saat sandi baru dikirim (satu kali pakai, maks. 5 percobaan).
     _timer?.cancel();
     FocusScope.of(context).unfocus();
     setState(() => _step = 3);
@@ -146,7 +163,8 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
   bool get _hasSymbol =>
       RegExp(r'[^A-Za-z0-9]').hasMatch(_passwordController.text);
 
-  void _savePassword() {
+  Future<void> _savePassword() async {
+    if (_busy) return;
     if (!(_hasLength && _hasCase && _hasDigit)) {
       showAuthSnack(context, 'Kata sandi belum memenuhi syarat');
       return;
@@ -155,7 +173,22 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
       showAuthSnack(context, 'Konfirmasi kata sandi tidak sama');
       return;
     }
-    // BACKEND: kirim sandi baru ke server.
+    setState(() => _busy = true);
+    final res = await ApiService.resetPassword(
+      phone: _phoneNormalized,
+      otpCode: _otpController.text,
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (res['success'] != true) {
+      // OTP salah / kedaluwarsa: kembali ke langkah OTP agar bisa kirim ulang.
+      showAuthSnack(context, res['message']?.toString() ?? 'Gagal memperbarui kata sandi.');
+      _otpController.clear();
+      setState(() => _step = 2);
+      _startTimer();
+      return;
+    }
     setState(() => _step = 4);
   }
 
@@ -193,7 +226,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
                 width: 38,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE5E7EB),
+                  color: AppColors.border,
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
@@ -361,7 +394,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF7ED),
+            color: AppColors.primaryLighter,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -485,7 +518,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(Icons.chat_bubble_outline_rounded,
-                    size: 14, color: Color(0xFF10B981)),
+                    size: 14, color: AppColors.success),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -644,7 +677,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFFFEE2E2),
+              color: AppColors.dangerLight,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
@@ -860,7 +893,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
   Widget _checkItem(String text, bool ok, {bool optional = false}) {
     final color = ok
         ? _green
-        : (optional ? const Color(0xFF8B5CF6) : const Color(0xFF9CA3AF));
+        : (optional ? const Color(0xFF8B5CF6) : AppColors.textMuted);
     final suffix = ok ? ' (Terpenuhi)' : (optional ? ' (Opsional)' : '');
     return Padding(
       padding: const EdgeInsets.only(bottom: 5),

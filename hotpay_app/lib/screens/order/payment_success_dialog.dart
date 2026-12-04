@@ -14,13 +14,13 @@ class PaymentSuccessDialog extends StatelessWidget {
   const PaymentSuccessDialog({
     super.key,
     required this.item,
-    this.orderId = '#SB-98284',
+    this.orderId = '',
   });
 
   static Future<void> show(
     BuildContext context, {
     required MenuItem item,
-    String orderId = '#SB-98284',
+    String orderId = '',
   }) {
     return showDialog<void>(
       context: context,
@@ -182,7 +182,7 @@ class PaymentSuccessDialog extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '$orderId • Slot #02 Mukakuning',
+                          '${orderId.isEmpty ? OrderSession.orderLabel : orderId} • ${OrderSession.slot} • ${OrderSession.location}',
                           style: const TextStyle(
                             fontSize: 11,
                             color: AppColors.textMuted,
@@ -259,7 +259,7 @@ class PaymentSuccessScreen extends StatelessWidget {
   const PaymentSuccessScreen({
     super.key,
     required this.item,
-    this.orderId = '#SB-98284',
+    this.orderId = '',
   });
 
   static const _greenText = Color(0xFF047857);
@@ -527,9 +527,9 @@ class PaymentSuccessScreen extends StatelessWidget {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'Kios VM-01 • Mukakuning',
-                              style: TextStyle(
+                            Text(
+                              '${OrderSession.kiosk} • ${OrderSession.location}',
+                              style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 color: _brown,

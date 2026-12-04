@@ -86,7 +86,7 @@ class ErrorNotificationPopup {
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEE2E2),
+                    color: AppColors.dangerLight,
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: const Color(0xFFFECACA),
@@ -132,7 +132,7 @@ class ErrorNotificationPopup {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F6),
+                      color: AppColors.surfaceSecondary,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -306,7 +306,7 @@ class _TopNotificationWidgetState extends State<_TopNotificationWidget>
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEE2E2),
+                    color: AppColors.dangerLight,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(

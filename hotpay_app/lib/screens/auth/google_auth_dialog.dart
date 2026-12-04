@@ -1,7 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/utils/session.dart';
 import '../../widgets/auth_widgets.dart';
 
 /// Data akun Google yang dipilih.
@@ -106,14 +105,12 @@ class _GoogleAuthDialogState extends State<GoogleAuthDialog> {
 
   /// Lanjut dengan akun yang dipilih: Ahmad -> Ahmad, Budi -> Budi.
   void _continueWith(GoogleAccount account) {
-    final nav = Navigator.of(context);
-    // BACKEND: tukar akun Google ini dengan sesi/token dari server.
-    Session.loginAsUser();
-    nav.pop();
-    nav.pushNamedAndRemoveUntil(
-      '/main',
-      (route) => false,
-      arguments: account.toMap(),
+    // Login Google belum tersedia: backend belum punya endpoint penukaran token Google,
+    // jadi sesi TIDAK dibuat dari pilihan akun ini (sebelumnya langsung dianggap login).
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Masuk dengan Google belum tersedia. Silakan masuk dengan nomor WhatsApp.')),
     );
   }
 
@@ -272,7 +269,7 @@ class _GoogleAuthDialogState extends State<GoogleAuthDialog> {
       decoration: BoxDecoration(
         color: Colors.white,
         shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: AppColors.border),
       ),
       child: ShaderMask(
         shaderCallback: (bounds) => const SweepGradient(
@@ -394,7 +391,7 @@ class _GoogleAuthDialogState extends State<GoogleAuthDialog> {
                     child: Container(
                       padding: const EdgeInsets.all(2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF10B981),
+                        color: AppColors.success,
                         shape: BoxShape.circle,
                         border: Border.all(color: _rowBg, width: 1.5),
                       ),
@@ -509,7 +506,7 @@ class _GoogleAuthDialogState extends State<GoogleAuthDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(Icons.verified_user_rounded,
-              size: 16, color: Color(0xFF10B981)),
+              size: 16, color: AppColors.success),
           const SizedBox(width: 8),
           Expanded(
             child: Text.rich(

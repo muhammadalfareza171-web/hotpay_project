@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
+import '../core/services/api_service.dart';
 import '../core/theme/app_colors.dart';
 
-class KioskStatusCard extends StatelessWidget {
+class KioskStatusView extends StatelessWidget {
   final String kioskName;
   final String statusText;
   final bool isOnline;
 
-  const KioskStatusCard({
+  const KioskStatusView({
     super.key,
-    this.kioskName = 'Kiosk VM-01 Mukakuning',
-    this.statusText = 'Suhu Baki 85°C Normal • QRIS Aktif & Siap Saji',
-    this.isOnline = true,
+    required this.kioskName,
+    required this.statusText,
+    required this.isOnline,
   });
 
   @override
@@ -19,12 +20,12 @@ class KioskStatusCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0FDF4),
+        color: AppColors.kioskBannerBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFDCFCE7), width: 1.2),
+        border: Border.all(color: AppColors.kioskBannerBorder, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF10B981).withValues(alpha: 0.06),
+            color: AppColors.success.withValues(alpha: 0.06),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -37,7 +38,7 @@ class KioskStatusCard extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: const Color(0xFF10B981),
+              color: AppColors.success,
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Center(
@@ -99,7 +100,7 @@ class KioskStatusCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: const Color(0xFFDCFCE7),
+              color: AppColors.kioskBannerBorder,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
@@ -114,6 +115,56 @@ class KioskStatusCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Kartu status kios: nama, lokasi, dan status online diambil dari database (tabel machines).
+class KioskStatusCard extends StatefulWidget {
+  const KioskStatusCard({super.key});
+
+  @override
+  State<KioskStatusCard> createState() => _KioskStatusCardState();
+}
+
+class _KioskStatusCardState extends State<KioskStatusCard> {
+  Map<String, dynamic>? _machine;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final m = await ApiService.getPrimaryMachine();
+    if (!mounted) return;
+    setState(() {
+      _machine = m;
+      _failed = m == null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = _machine;
+    if (m == null) {
+      return KioskStatusView(
+        kioskName: 'Kios HotPay',
+        statusText: _failed ? 'Status kios tidak dapat dimuat' : 'Memuat status kios...',
+        isOnline: false,
+      );
+    }
+
+    final online = m['is_online'] == true;
+    final name = m['machine_name']?.toString() ?? 'Kios HotPay';
+    final location = m['location']?.toString() ?? '';
+
+    return KioskStatusView(
+      kioskName: location.isEmpty ? name : '$name • $location',
+      statusText: online ? 'Mesin terhubung • QRIS aktif & siap saji' : 'Mesin sedang offline',
+      isOnline: online,
     );
   }
 }

@@ -1,17 +1,105 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../core/services/api_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/order_session.dart';
 import '../../widgets/hotpay_app_bar.dart';
 import '../../widgets/app_image.dart';
 
-class HelpScreen extends StatelessWidget {
+class HelpScreen extends StatefulWidget {
   final String orderId;
   final String kiosLocation;
 
   const HelpScreen({
     super.key,
-    this.orderId = '#SB-98284',
-    this.kiosLocation = 'Kios VM-01 Bay A-02',
+    this.orderId = '',
+    this.kiosLocation = '',
   });
+
+  @override
+  State<HelpScreen> createState() => _HelpScreenState();
+}
+
+class _HelpScreenState extends State<HelpScreen> {
+  String get _orderId => widget.orderId.isEmpty ? OrderSession.orderLabel : widget.orderId;
+  String get _kiosLocation {
+    if (widget.kiosLocation.isNotEmpty) return widget.kiosLocation;
+    final kiosk = OrderSession.kiosk;
+    final slot = OrderSession.slot;
+    if (kiosk == '-') return ''; // belum ada pesanan: server memakai lokasi kios utama
+    return slot == '-' ? kiosk : '$kiosk $slot';
+  }
+
+  /// Kontak dari server (GET /support). null selama dimuat / bila gagal.
+  Map<String, dynamic>? _support;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSupport();
+  }
+
+  Future<void> _loadSupport() async {
+    final data = await ApiService.getSupport(order: _orderId, location: _kiosLocation);
+    if (mounted && data != null) setState(() => _support = data);
+  }
+
+  String _text(String key) => _support?[key]?.toString() ?? '';
+
+  bool get _operatorOnline => _support?['operator_online'] == true;
+  String get _operatorName => _text('operator_name').isEmpty ? 'Tim Operator' : _text('operator_name');
+  String get _whatsappUrl => _text('whatsapp_url');
+  String get _phone => _text('phone');
+  String get _email => _text('support_email').isEmpty ? 'support@hotpay.id' : _text('support_email');
+
+  /// Draf yang ditampilkan = pesan yang benar-benar terkirim lewat WhatsApp.
+  String get _draft => _text('whatsapp_message').isNotEmpty
+      ? _text('whatsapp_message')
+      : 'Halo Operator HotPay, saya mengalami kendala dispenser di ${_kiosLocation.isEmpty ? 'kios HotPay' : _kiosLocation} untuk Order $_orderId.';
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<bool> _open(Uri uri) async {
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _openWhatsApp() async {
+    // Bila data belum sampai (jaringan lambat), coba ambil lagi sekali.
+    if (_whatsappUrl.isEmpty) await _loadSupport();
+    if (_whatsappUrl.isEmpty) {
+      _snack('Nomor WhatsApp operator belum tersedia. Periksa koneksi lalu coba lagi.');
+      return;
+    }
+    final ok = await _open(Uri.parse(_whatsappUrl));
+    if (!ok) _snack('Tidak bisa membuka WhatsApp. Pastikan aplikasi WhatsApp terpasang.');
+  }
+
+  Future<void> _call() async {
+    if (_phone.isEmpty) {
+      _snack('Nomor telepon belum tersedia.');
+      return;
+    }
+    final ok = await _open(Uri(scheme: 'tel', path: _phone.replaceAll(RegExp(r'[^0-9+]'), '')));
+    if (!ok) _snack('Tidak bisa membuka aplikasi telepon.');
+  }
+
+  Future<void> _sendEmail() async {
+    final ok = await _open(Uri(
+      scheme: 'mailto',
+      path: _email,
+      queryParameters: {'subject': 'Bantuan HotPay - Order $_orderId'},
+    ));
+    if (!ok) _snack('Tidak bisa membuka aplikasi email. Kirim ke $_email');
+  }
 
   static const _pageBg = Color(0xFFF6F5FC);
   static const _lavender = Color(0xFFE6E5F9);
@@ -107,8 +195,8 @@ class HelpScreen extends StatelessWidget {
                     child: _buildContactCard(
                       icon: Icons.phone_in_talk_rounded,
                       title: 'Bebas Pulsa 24 Jam',
-                      value: '0812-xxxx-xxxx',
-                      onTap: () {},
+                      value: _phone.isEmpty ? '-' : _phone,
+                      onTap: _call,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -116,8 +204,8 @@ class HelpScreen extends StatelessWidget {
                     child: _buildContactCard(
                       icon: Icons.alternate_email_rounded,
                       title: 'Email Dukungan',
-                      value: 'support@hotpay.id',
-                      onTap: () {},
+                      value: _email,
+                      onTap: _sendEmail,
                     ),
                   ),
                 ],
@@ -159,18 +247,18 @@ class HelpScreen extends StatelessWidget {
                 Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(
-                    color: AppColors.success,
+                  decoration: BoxDecoration(
+                    color: _operatorOnline ? AppColors.success : AppColors.textMuted,
                     shape: BoxShape.circle,
                   ),
                 ),
                 const SizedBox(width: 6),
-                const Text(
-                  'Operator Lapangan Online',
+                Text(
+                  _operatorOnline ? 'Operator Lapangan Online' : 'Operator Lapangan (balasan bisa lebih lambat)',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: _greenText,
+                    color: _operatorOnline ? _greenText : AppColors.textMuted,
                   ),
                 ),
                 const Spacer(),
@@ -180,9 +268,9 @@ class HelpScreen extends StatelessWidget {
                     color: _lavender,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Text(
-                    'ID #OP-88219',
-                    style: TextStyle(
+                  child: Text(
+                    _operatorName,
+                    style: const TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.textSecondary,
@@ -261,7 +349,7 @@ class HelpScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '"Halo Operator HotPay, saya mengalami kendala dispenser di $kiosLocation untuk Order $orderId..."',
+                    '"$_draft"',
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontStyle: FontStyle.italic,
@@ -282,13 +370,7 @@ class HelpScreen extends StatelessWidget {
               color: Colors.transparent,
               child: InkWell(
                 borderRadius: BorderRadius.circular(22),
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Menghubungkan ke WhatsApp Operator Lapangan...'),
-                    ),
-                  );
-                },
+                onTap: _openWhatsApp,
                 child: Ink(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
@@ -303,18 +385,18 @@ class HelpScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.chat_rounded, color: Colors.white, size: 18),
-                      SizedBox(width: 8),
+                      const Icon(Icons.chat_rounded, color: Colors.white, size: 18),
+                      const SizedBox(width: 8),
                       Flexible(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            'Chat WhatsApp Operator (Respon < 2 Mnt)',
+                            _operatorOnline ? 'Chat WhatsApp Operator (Respon < 2 Mnt)' : 'Chat WhatsApp Operator',
                             maxLines: 1,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,

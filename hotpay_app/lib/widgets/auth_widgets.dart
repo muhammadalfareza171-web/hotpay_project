@@ -9,21 +9,21 @@ import 'hotpay_logo.dart';
 // =============================================================================
 
 class AuthStyle {
-  static const Color bg = Color(0xFFF5F7FB);
-  static const Color header = Color(0xD9EAEDFF); // Warna #EAEDFF dengan opacity 85%
+  static const Color bg = AppColors.background;
+  static const Color header = AppColors.header; // Warna #EAEDFF dengan opacity 85%
   static const Color field = Color(0xFFF3F3FE);
   static const Color tabBg = Color(0xFFE8ECFC);
   static const Color tabBorder = Color(0xFFDDE2F8);
   static const Color pill = Color(0xFFEEF0FA);
   static const Color icon = Color(0xFF5D4E46);
   static const Color link = Color(0xFFC2410C);
-  static const Color muted = Color(0xFF4B5563);
+  static const Color muted = AppColors.textSecondary;
   static const Color hint = Color(0xFFA8A29E);
   static const Color whatsapp = Color(0xFF2F8F6B);
 
   static const double fieldHeight = 50;
   static const double fieldRadius = 16;
-  static const double cardRadius = 22;
+  static const double cardRadius = 26;
   static const double cardPadding = 20;
   static const double buttonHeight = 52;
 
@@ -144,11 +144,15 @@ class AuthHeading extends StatelessWidget {
   final String accent;
   final String subtitle;
 
+  /// Ikon hero di atas judul (opsional).
+  final IconData? icon;
+
   const AuthHeading({
     super.key,
     required this.dark,
     required this.accent,
     required this.subtitle,
+    this.icon,
   });
 
   @override
@@ -178,6 +182,29 @@ class AuthHeading extends StatelessWidget {
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (icon != null) ...[
+              Container(
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFF9A3D), AppColors.primary],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.35),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Icon(icon, color: Colors.white, size: 30),
+              ),
+              const SizedBox(height: 14),
+            ],
             Text(
               dark,
               textAlign: TextAlign.center,
@@ -232,11 +259,12 @@ class AuthCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AuthStyle.cardRadius),
+        border: Border.all(color: const Color(0xFFEDEFFB), width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
+            color: const Color(0xFF6B73C9).withValues(alpha: 0.10),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
@@ -403,7 +431,7 @@ class AuthLabel extends StatelessWidget {
   Widget build(BuildContext context) => Text(text, style: AuthStyle.label);
 }
 
-class AuthFieldShell extends StatelessWidget {
+class AuthFieldShell extends StatefulWidget {
   final Widget leading;
   final Widget child;
   final Widget? trailing;
@@ -418,21 +446,52 @@ class AuthFieldShell extends StatelessWidget {
   });
 
   @override
+  State<AuthFieldShell> createState() => _AuthFieldShellState();
+}
+
+class _AuthFieldShellState extends State<AuthFieldShell> {
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      height: AuthStyle.fieldHeight,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: AuthStyle.field,
-        borderRadius: BorderRadius.circular(AuthStyle.fieldRadius),
-      ),
-      child: Row(
-        children: [
-          leading,
-          SizedBox(width: gap),
-          Expanded(child: child),
-          ?trailing,
-        ],
+    // Focus di sini ikut aktif saat TextField di dalamnya fokus.
+    return Focus(
+      onFocusChange: (f) => setState(() => _focused = f),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOut,
+        height: AuthStyle.fieldHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: _focused ? Colors.white : AuthStyle.field,
+          borderRadius: BorderRadius.circular(AuthStyle.fieldRadius),
+          border: Border.all(
+            color: _focused ? AppColors.primary : Colors.transparent,
+            width: 1.6,
+          ),
+          boxShadow: _focused
+              ? [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.14),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : const [],
+        ),
+        child: Row(
+          children: [
+            IconTheme(
+              data: IconThemeData(
+                color: _focused ? AppColors.primary : AuthStyle.icon,
+              ),
+              child: widget.leading,
+            ),
+            SizedBox(width: widget.gap),
+            Expanded(child: widget.child),
+            if (widget.trailing != null) widget.trailing!,
+          ],
+        ),
       ),
     );
   }
@@ -446,6 +505,8 @@ class AuthTextField extends StatelessWidget {
   final Widget? trailing;
   final TextInputType keyboardType;
   final ValueChanged<String>? onChanged;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
 
   const AuthTextField({
     super.key,
@@ -456,18 +517,22 @@ class AuthTextField extends StatelessWidget {
     this.trailing,
     this.keyboardType = TextInputType.text,
     this.onChanged,
+    this.textInputAction,
+    this.onSubmitted,
   });
 
   @override
   Widget build(BuildContext context) {
     return AuthFieldShell(
-      leading: Icon(icon, size: 19, color: AuthStyle.icon),
+      leading: Icon(icon, size: 19),
       trailing: trailing,
       child: TextField(
         controller: controller,
         obscureText: obscureText,
         keyboardType: keyboardType,
         onChanged: onChanged,
+        textInputAction: textInputAction,
+        onSubmitted: onSubmitted,
         style: AuthStyle.inputText,
         decoration: AuthStyle.inputDecoration(hint),
       ),
@@ -478,11 +543,15 @@ class AuthTextField extends StatelessWidget {
 class AuthPhoneField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
 
   const AuthPhoneField({
     super.key,
     required this.controller,
     required this.hint,
+    this.textInputAction,
+    this.onSubmitted,
   });
 
   @override
@@ -509,6 +578,8 @@ class AuthPhoneField extends StatelessWidget {
             child: TextField(
               controller: controller,
               keyboardType: TextInputType.phone,
+              textInputAction: textInputAction,
+              onSubmitted: onSubmitted,
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[0-9\- ]')),
                 LengthLimitingTextInputFormatter(16),
@@ -554,11 +625,15 @@ class AuthPrimaryButton extends StatelessWidget {
   final VoidCallback? onTap;
   final double height;
 
+  /// true = tampilkan spinner dan abaikan ketukan (mencegah kirim ganda).
+  final bool loading;
+
   const AuthPrimaryButton({
     super.key,
     required this.label,
     required this.onTap,
     this.height = AuthStyle.buttonHeight,
+    this.loading = false,
   });
 
   @override
@@ -571,7 +646,7 @@ class AuthPrimaryButton extends StatelessWidget {
         height: height,
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFFFF7A00), Color(0xFFFF5C00)],
+            colors: [Color(0xFFFF7A00), AppColors.primary],
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
@@ -588,32 +663,120 @@ class AuthPrimaryButton extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(radius),
-            onTap: onTap,
+            onTap: loading ? null : onTap,
             child: Center(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.2,
+              child: loading
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(
+                          Icons.arrow_forward_rounded,
+                          color: Colors.white,
+                          size: 19,
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Colors.white,
-                    size: 19,
-                  ),
-                ],
-              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Pembatas "─── ATAU ... ───"
+// -----------------------------------------------------------------------------
+class AuthOrDivider extends StatelessWidget {
+  final String label;
+  const AuthOrDivider(this.label, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    const line = Expanded(child: Divider(height: 1, thickness: 1, color: Color(0xFFDCE0F5)));
+    return Row(
+      children: [
+        line,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: AuthStyle.muted,
+              letterSpacing: 0.6,
+            ),
+          ),
+        ),
+        line,
+      ],
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Deretan chip keunggulan (QRIS, 3 menit, 24 jam)
+// -----------------------------------------------------------------------------
+class AuthFeatureChips extends StatelessWidget {
+  const AuthFeatureChips({super.key});
+
+  static const _items = <(IconData, String)>[
+    (Icons.qr_code_2_rounded, 'Bayar QRIS'),
+    (Icons.timer_outlined, 'Siap < 3 Menit'),
+    (Icons.schedule_rounded, 'Buka 24 Jam'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final (icon, text) in _items)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFE6E9FA)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: AppColors.primary),
+                const SizedBox(width: 5),
+                Text(
+                  text,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

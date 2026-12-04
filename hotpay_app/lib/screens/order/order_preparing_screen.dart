@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/services/api_service.dart';
 import '../../core/utils/active_order.dart';
+import '../../core/utils/session.dart';
 import '../../core/utils/order_session.dart';
 import '../../models/menu_item.dart';
 import '../../widgets/hotpay_app_bar.dart';
@@ -17,12 +20,17 @@ class OrderPreparingScreen extends StatefulWidget {
 
 class _OrderPreparingScreenState extends State<OrderPreparingScreen>
     with TickerProviderStateMixin {
-  static const _pageBg = Color(0xFFF5F7FB);
+  static const _pageBg = AppColors.background;
   static const _lavender = Color(0xFFE6E5F9);
   static const _peach = Color(0xFFFFE6D8);
 
-  // Total durasi simulasi memasak (detik), dihitung sejak pembayaran berhasil
-  static const int _totalSeconds = 15;
+  // Perkiraan lama pemanasan (detik) HANYA untuk animasi bar. Selesai atau tidaknya
+  // pesanan ditentukan oleh status asli dari mesin lewat server (polling).
+  static const int _totalSeconds = 60;
+
+  Timer? _poller;
+  bool _serverDone = false;
+  bool _failed = false;
 
   late AnimationController _animController;
   late AnimationController _progressController;
@@ -32,7 +40,8 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
   ActiveOrderData? get _order => ActiveOrder.current.value;
 
   // Progress 0.0 - 1.0, bergerak halus mengikuti animasi
-  double get _progress => _progressController.value;
+  // Bar tertahan di 95% sampai server melaporkan makanan siap diambil.
+  double get _progress => _serverDone ? 1.0 : math.min(_progressController.value, 0.95);
 
   @override
   void initState() {
@@ -53,9 +62,6 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
       vsync: this,
       duration: const Duration(seconds: _totalSeconds),
     );
-    _progressController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) _onFinished();
-    });
 
     // Dibuka langsung dengan item tapi belum tercatat sebagai pesanan aktif
     if (widget.item != null && ActiveOrder.current.value == null) {
@@ -68,10 +74,56 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
 
     ActiveOrder.current.addListener(_onOrderChanged);
     _startProgress();
+
+    // Aplikasi dibuka ulang saat ada pesanan yang masih diproses: pulihkan dari server.
+    if (Session.isLoggedIn && ActiveOrder.current.value == null && widget.item == null) {
+      _restoreActiveOrder();
+    }
+    _poller = Timer.periodic(const Duration(seconds: 3), (_) => _poll());
+  }
+
+  Future<void> _restoreActiveOrder() async {
+    final o = await ApiService.getActiveOrder();
+    if (!mounted || o == null || o.items.isEmpty || ActiveOrder.current.value != null) return;
+    if (ActiveOrder.isDismissed(o.orderCode)) return; // sudah ditutup pengguna (SELESAI)
+    OrderSession.orderCode = o.orderCode;
+    OrderSession.order = o;
+    OrderSession.quantity = o.items.first.quantity;
+    ActiveOrder.start(o.items.first.item);
+  }
+
+  /// Status asli proses mesin dari server (diisi oleh perangkat vending lewat /api/device).
+  Future<void> _poll() async {
+    final code = OrderSession.orderCode;
+    if (_navigated || _failed || code.isEmpty || _order == null) return;
+    if (ActiveOrder.isDismissed(code)) return;
+
+    final st = await ApiService.getProcessStatus(code);
+    if (!mounted || _navigated || st.isEmpty) return;
+
+    final proc = st['process'] is Map ? Map<String, dynamic>.from(st['process'] as Map) : null;
+    final procStatus = proc?['status']?.toString();
+    final trx = st['transaction_status']?.toString();
+
+    if (procStatus == 'ready_for_pickup' || procStatus == 'completed' || trx == 'completed') {
+      final fresh = await ApiService.getOrder(code);
+      if (fresh != null) OrderSession.order = fresh;
+      if (!mounted) return;
+      setState(() => _serverDone = true);
+      final route = ModalRoute.of(context);
+      if (route == null || route.isCurrent) _openCompleted();
+    } else if (procStatus == 'failed' || trx == 'failed') {
+      _poller?.cancel();
+      setState(() => _failed = true);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(proc?['error_message']?.toString() ?? 'Mesin gagal memproses pesanan. Hubungi operator.'),
+      ));
+    }
   }
 
   @override
   void dispose() {
+    _poller?.cancel();
     ActiveOrder.current.removeListener(_onOrderChanged);
     _animController.dispose();
     _progressController.dispose();
@@ -97,17 +149,7 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
     final elapsedMs = DateTime.now().difference(order.startedAt).inMilliseconds;
     final fraction =
         (elapsedMs / (_totalSeconds * 1000)).clamp(0.0, 1.0).toDouble();
-    _progressController.forward(from: fraction);
-  }
-
-  void _onFinished() {
-    if (_navigated || _order == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _navigated) return;
-      final route = ModalRoute.of(context);
-      if (route != null && !route.isCurrent) return; // sedang tertutup halaman lain
-      _openCompleted();
-    });
+    _progressController.forward(from: fraction.clamp(0.0, 0.95).toDouble());
   }
 
   void _openCompleted() {
@@ -387,9 +429,9 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
                   ],
                 ),
                 const SizedBox(height: 2),
-                const Text(
-                  'Bay A-02 • Pedas Sedang • Telur',
-                  style: TextStyle(
+                Text(
+                  '${OrderSession.slot} • ${OrderSession.quantity} porsi',
+                  style: const TextStyle(
                     fontSize: 11.5,
                     color: AppColors.textMuted,
                     fontWeight: FontWeight.w500,
@@ -416,7 +458,6 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
   Widget _statusCardContent() {
     final percent = (_progress * 100).floor();
     final remaining = (_totalSeconds * (1 - _progress)).ceil();
-    final currentTemp = (25 + 60 * _progress).round();
     final finished = _progress >= 1.0;
 
     return Container(
@@ -496,13 +537,13 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Row(
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(Icons.sensors_rounded, size: 12, color: AppColors.primaryDark),
                           SizedBox(width: 4),
                           Text(
-                            'SLOT 02',
+                            OrderSession.slot == '-' ? 'SLOT' : OrderSession.slot.toUpperCase(),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
@@ -528,7 +569,7 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '$currentTemp°C / 85°C',
+                        'Target 85°C',
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
@@ -673,9 +714,13 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
                   const Icon(Icons.timer_outlined, size: 16, color: AppColors.primaryDark),
                   const SizedBox(width: 6),
                   Text(
-                    remaining > 30
-                        ? 'Estimasi: ± ${(remaining / 60).ceil()} Menit lagi'
-                        : 'Estimasi: ± $remaining Detik lagi',
+                    _failed
+                        ? 'Terjadi kendala di mesin'
+                        : (_progress >= 0.95
+                            ? 'Hampir siap, menunggu konfirmasi mesin...'
+                            : (remaining > 30
+                                ? 'Estimasi: ± ${(remaining / 60).ceil()} Menit lagi'
+                                : 'Estimasi: ± $remaining Detik lagi')),
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,

@@ -10,10 +10,14 @@ class OutOfStockDialog extends StatelessWidget {
   final MenuItem item;
   final ValueChanged<MenuItem> onPickRecommendation;
 
+  /// Daftar menu dari server; rekomendasi diambil dari menu lain yang stoknya tersedia.
+  final List<MenuItem> candidates;
+
   const OutOfStockDialog({
     super.key,
     required this.item,
     required this.onPickRecommendation,
+    this.candidates = const [],
   });
 
   static const Color _brown = Color(0xFFB45309);
@@ -21,7 +25,7 @@ class OutOfStockDialog extends StatelessWidget {
   static const Color _lavenderDark = Color(0xFFE6E5F6);
   static const Color _red = Color(0xFFDC2626);
 
-  static Future<void> show(BuildContext context, MenuItem item) {
+  static Future<void> show(BuildContext context, MenuItem item, {List<MenuItem> candidates = const []}) {
     if (!LoginRequiredDialog.guard(context)) return Future<void>.value();
     return showModalBottomSheet(
       context: context,
@@ -29,6 +33,7 @@ class OutOfStockDialog extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => OutOfStockDialog(
         item: item,
+        candidates: candidates,
         onPickRecommendation: (rec) {
           Navigator.pop(sheetContext);
           MenuDetailSheet.show(context, rec);
@@ -37,18 +42,12 @@ class OutOfStockDialog extends StatelessWidget {
     );
   }
 
-  /// Menu rekomendasi: menu tersedia selain item ini (Mie Sagu & Luti Gendang Ikan diutamakan).
+  /// Menu rekomendasi: menu lain yang tersedia, utamakan kategori yang sama.
   List<MenuItem> get _recommendations {
-    final available = MenuItem.sampleMenuItems
-        .where((m) => m.isAvailable && m.id != item.id)
-        .toList();
-
-    final preferred = available
-        .where((m) => m.id == 'm3' || m.id == 'm4')
-        .toList();
-    final others = available.where((m) => !preferred.contains(m)).toList();
-
-    return [...preferred, ...others].take(2).toList();
+    final available = candidates.where((m) => m.isAvailable && m.id != item.id).toList();
+    final sameCategory = available.where((m) => m.category == item.category).toList();
+    final others = available.where((m) => m.category != item.category).toList();
+    return [...sameCategory, ...others].take(2).toList();
   }
 
   String _prepTime(MenuItem m) {
@@ -100,7 +99,7 @@ class OutOfStockDialog extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEE2E2),
+                    color: AppColors.dangerLight,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: const Row(
@@ -154,7 +153,7 @@ class OutOfStockDialog extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Maaf, ${item.name} di Kios VM-01 sedang dalam proses restok oleh operator kios kami.',
+              'Maaf, ${item.name} di kios sedang dalam proses restok oleh operator kios kami.',
               style: const TextStyle(
                 fontSize: 12.5,
                 height: 1.4,
@@ -185,7 +184,7 @@ class OutOfStockDialog extends StatelessWidget {
                         child: const Icon(
                           Icons.soup_kitchen_outlined,
                           size: 24,
-                          color: Color(0xFF6B7280),
+                          color: AppColors.textLight,
                         ),
                       ),
                       const SizedBox(width: 12),

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../core/services/api_service.dart';
+import '../core/utils/profile_store.dart';
 import '../core/utils/session.dart';
 import '../widgets/guest_login_sheet.dart';
 import '../widgets/hotpay_bottom_nav.dart';
@@ -22,6 +24,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    // Muat profil sejak awal supaya foto di AppBar & ringkasan riwayat sudah siap.
+    if (Session.isLoggedIn && !Session.isGuest) {
+      ApiService.getUserProfile().then((u) {
+        if (u != null && mounted) ProfileStore.instance.load(u);
+      });
+    }
   }
 
   final List<Widget> _pages = const [
@@ -45,6 +53,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     setState(() {
       _currentIndex = index;
     });
+    // Riwayat disimpan di IndexedStack: muat ulang agar pesanan terbaru ikut tampil.
+    if (index == 2) HistoryScreen.refresh();
   }
 
   @override

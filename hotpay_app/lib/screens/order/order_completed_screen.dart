@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../widgets/hotpay_bottom_nav.dart';
+import '../../core/services/api_service.dart';
 import '../../core/utils/active_order.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/order_session.dart';
@@ -16,10 +17,10 @@ class OrderCompletedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foodItem = item ?? MenuItem.sampleMenuItems[2]; // Mie Sagu default
+    final foodItem = item ?? OrderSession.firstItem ?? MenuItem.empty;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: AppColors.background,
       appBar: const HotPayAppBar(
         showBackButton: false,
         showProfile: true,
@@ -150,7 +151,7 @@ class OrderCompletedScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -174,7 +175,7 @@ class OrderCompletedScreen extends StatelessWidget {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Kompartemen Dispenser: #02\nPintu Vending Mesin telah terbuka otomatis',
+                            'Kompartemen Dispenser: ${OrderSession.slot}\nPintu Vending Mesin telah terbuka otomatis',
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.black,
@@ -233,13 +234,13 @@ class OrderCompletedScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     const Divider(),
                     const SizedBox(height: 6),
-                    _buildRow('No. Transaksi', '#SB-98284'),
+                    _buildRow('No. Transaksi', OrderSession.orderLabel),
                     const SizedBox(height: 6),
                     _buildRow('Pesanan', '${OrderSession.quantity}x ${foodItem.name}'),
                     const SizedBox(height: 6),
-                    _buildRow('Baki Pengambilan', 'PORT BAY 02'),
+                    _buildRow('Baki Pengambilan', OrderSession.slot),
                     const SizedBox(height: 6),
-                    _buildRow('Waktu Penyelesaian', 'Hari ini, 10:47 WIB'),
+                    _buildRow('Waktu Penyelesaian', OrderSession.completedTime),
                     const SizedBox(height: 10),
                     const Divider(),
                     const SizedBox(height: 6),
@@ -273,6 +274,9 @@ class OrderCompletedScreen extends StatelessWidget {
               CustomButton(
                 text: 'SELESAI ✓',
                 onPressed: () {
+                  final code = OrderSession.orderCode;
+                  ActiveOrder.markDismissed(code); // jangan dibuka lagi dari server
+                  if (code.isNotEmpty) ApiService.acknowledgeOrder(code); // beri tahu server
                   OrderSession.reset();
                   ActiveOrder.clear(); // pesanan aktif selesai
                   Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);

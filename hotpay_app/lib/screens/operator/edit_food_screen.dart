@@ -1,31 +1,111 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../core/services/api_service.dart';
+import '../../widgets/app_image.dart';
 import 'dashboard_screen.dart';
 import 'revenue_screen.dart';
 import 'widgets/notification_sheet.dart';
 import 'profile_operator_screen.dart';
+import '../../core/theme/app_colors.dart';
 
 class EditFoodScreen extends StatefulWidget {
-  const EditFoodScreen({super.key});
+  /// Satu baris dari /api/operator/inventory (produk + slot). Dibaca & disimpan ke database.
+  final Map<String, dynamic> product;
+
+  const EditFoodScreen({super.key, required this.product});
 
   @override
   State<EditFoodScreen> createState() => _EditFoodScreenState();
 }
 
 class _EditFoodScreenState extends State<EditFoodScreen> {
-  // State tersinkronisasi (Dummy Data untuk form Edit Mie Sagu)
-  String _selectedCategory = 'Makanan Berat';
-  int _targetTemp = 85; 
-  bool _isActive = true;
-  String _selectedSlot = 'Slot A2 - Mie Sagu';
-  int _capacity = 10;
-  int _alertThreshold = 3;
+  late String _selectedCategory;
+  late int _targetTemp;
+  late bool _isActive;
+  late int _capacity;
+  late int _alertThreshold;
+  late final TextEditingController _name;
+  late final TextEditingController _desc;
+  late final TextEditingController _price;
+  Uint8List? _newImage;
+  bool _saving = false;
+
+  Map<String, dynamic> get _p => widget.product;
+  int _i(dynamic v, int d) => v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? d;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCategory = (_p['category']?.toString() == 'Camilan') ? 'Camilan' : 'Makanan Berat';
+    _targetTemp = _i(_p['temperature'], 85);
+    _isActive = _p['is_active'] != false;
+    _capacity = _i(_p['capacity'], 12);
+    _alertThreshold = _i(_p['low_stock_threshold'], 3);
+    _name = TextEditingController(text: _p['product_name']?.toString() ?? '');
+    _desc = TextEditingController(text: _p['description']?.toString() ?? '');
+    _price = TextEditingController(text: _i(_p['price'], 0).toString());
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _desc.dispose();
+    _price.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    try {
+      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1000, imageQuality: 85);
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (mounted) setState(() => _newImage = bytes);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tidak bisa membuka galeri.')));
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final name = _name.text.trim();
+    final price = int.tryParse(_price.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    if (name.length < 3 || price == null || price <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nama (min. 3 huruf) dan harga wajib diisi dengan benar.')));
+      return;
+    }
+    setState(() => _saving = true);
+    final res = await ApiService.operatorUpdateProduct(
+      productId: _i(_p['product_id'], 0),
+      fields: {
+        'product_name': name,
+        'category': _selectedCategory,
+        'description': _desc.text.trim(),
+        'price': '$price',
+        'slot_id': '${_i(_p['slot_id'], 0)}',
+        'capacity': '$_capacity',
+        'low_stock_threshold': '$_alertThreshold',
+        'target_temp': '$_targetTemp',
+        'is_active': _isActive ? '1' : '0',
+      },
+      image: _newImage,
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message), backgroundColor: Colors.red));
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context, true);
+    messenger.showSnackBar(const SnackBar(content: Text('Menu berhasil diperbarui!'), backgroundColor: Colors.green));
+  }
 
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
-        statusBarColor: Color(0xD9EAEDFF),
+        statusBarColor: AppColors.header,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
       ),
@@ -37,7 +117,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
             // 1. App Bar Dengan Header Menyatu Penuh
             // ==========================================
             Container(
-              color: const Color(0xD9EAEDFF),
+              color: AppColors.header,
               child: SafeArea(
                 bottom: false,
                 child: Padding(
@@ -92,7 +172,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                       // Header Judul
                       const Text('Edit Menu & Harga', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
                       const SizedBox(height: 4),
-                      const Text('Perbarui detail hidangan, harga jual, dan profil pemanasan kios #VM001', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                      const Text('Perbarui detail hidangan, harga jual, dan profil pemanasan kios', style: TextStyle(fontSize: 12, color: Colors.black54)),
                       const SizedBox(height: 24),
 
                       // --- HEADER PRODUK & TOGGLE AKTIF ---
@@ -104,15 +184,15 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                             Stack(
                               alignment: Alignment.center,
                               children: [
-                                ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.asset('assets/images/mie_sagu.jpeg', width: 90, height: 90, fit: BoxFit.cover, errorBuilder: (c,e,s) => Container(width: 90, height: 90, color: Colors.grey.shade200))),
-                                Container(width: 90, height: 90, decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(16))),
-                                const Column(
+                                GestureDetector(onTap: _pickImage, child: ClipRRect(borderRadius: BorderRadius.circular(16), child: _newImage != null ? Image.memory(_newImage!, width: 90, height: 90, fit: BoxFit.cover) : AppImage(assetPath: _p['image_url']?.toString() ?? '', width: 90, height: 90, fit: BoxFit.cover, placeholderLabel: _p['product_name']?.toString()))),
+                                IgnorePointer(child: Container(width: 90, height: 90, decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(16)))),
+                                const IgnorePointer(child: Column(
                                   children: [
                                     Icon(Icons.camera_alt_outlined, color: Colors.white, size: 24),
                                     SizedBox(height: 4),
                                     Text('GANTI', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
                                   ],
-                                )
+                                ))
                               ],
                             ),
                             const SizedBox(width: 16),
@@ -124,11 +204,11 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
                                       Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: const Color(0xFFFFE0B2), borderRadius: BorderRadius.circular(8)), child: const Row(children: [Icon(Icons.grid_view_rounded, size: 12, color: Color(0xFF8D3B00)), SizedBox(width: 4), Text('Slot A2', style: TextStyle(color: Color(0xFF8D3B00), fontSize: 10, fontWeight: FontWeight.bold))])),
-                                      const Row(children: [Icon(Icons.sensors, size: 12, color: Colors.green), SizedBox(width: 4), Text('2 Porsi Sisa', style: TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold))]),
+                                      Row(children: [const Icon(Icons.sensors, size: 12, color: Colors.green), const SizedBox(width: 4), Text('${_i(_p['stock_qty'], 0)} Porsi Sisa', style: const TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold))]),
                                     ],
                                   ),
                                   const SizedBox(height: 8),
-                                  const Text('Mie Sagu', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
+                                  Text(_name.text.isEmpty ? '-' : _name.text, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
                                   const SizedBox(height: 12),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -163,7 +243,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _buildLabelRow('Nama Menu Hidangan (Tampil di Kios)', false, ''),
-                            _buildTextField('Mie Tarempa Nusantara'),
+                            _buildTextField('Nama menu', controller: _name, onChanged: (_) => setState(() {})),
                             const SizedBox(height: 16),
                             _buildLabelRow('Kategori Mesin Penyajian', false, ''),
                             Row(
@@ -174,8 +254,8 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                               ],
                             ),
                             const SizedBox(height: 16),
-                            _buildLabelRow('Deskripsi Singkat untuk Konsumen', false, '106/150'),
-                            _buildTextField('Mie sagu kenyal khas kepulauan yang diolah dari pati sagu murni pilihan, disajikan dengan kaldu ayam kampung gurih berrempah aromatik, suwiran ayam empuk, telur rebus, dan taburan seledri serta bawang goreng renyah.', maxLines: 5),
+                            _buildLabelRow('Deskripsi Singkat untuk Konsumen', false, ''),
+                            _buildTextField('Deskripsi singkat', controller: _desc, maxLines: 3),
                             const SizedBox(height: 16),
                             _buildLabelRow('Label Spesial Kios', false, ''),
                             Container(
@@ -219,7 +299,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _buildLabelRow('Harga Jual Kios (Rp)', false, ''),
-                            _buildTextField('18000', prefix: 'Rp   '),
+                            _buildTextField('18000', prefix: 'Rp   ', controller: _price, number: true),
                           ],
                         ),
                       ),
@@ -234,18 +314,10 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                           children: [
                             _buildLabelRow('Slot Baki Internal Kiosk', false, ''),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                              decoration: BoxDecoration(color: const Color(0xFFF3F4F6), borderRadius: BorderRadius.circular(12)),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: _selectedSlot,
-                                  isExpanded: true,
-                                  icon: const Icon(Icons.keyboard_arrow_down, color: Colors.black54),
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87),
-                                  items: ['Slot A2 - Mie Sagu', 'Slot A1', 'Slot B1'].map((String value) => DropdownMenuItem<String>(value: value, child: Text(value))).toList(),
-                                  onChanged: (newValue) => setState(() => _selectedSlot = newValue!),
-                                ),
-                              ),
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                              decoration: BoxDecoration(color: AppColors.surfaceSecondary, borderRadius: BorderRadius.circular(12)),
+                              child: Text('Slot ${_p['slot_code']} - ${_p['product_name']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
                             ),
                             const SizedBox(height: 16),
                             
@@ -277,7 +349,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                                     onTap: () => setState(() => _targetTemp = 55),
                                     child: Column(
                                       children: [
-                                        AnimatedContainer(duration: const Duration(milliseconds: 200), height: 12, decoration: BoxDecoration(color: _targetTemp >= 55 ? const Color(0xFFFF6B00) : const Color(0xFFF3F4F6), borderRadius: const BorderRadius.only(topLeft: Radius.circular(6), bottomLeft: Radius.circular(6)))),
+                                        AnimatedContainer(duration: const Duration(milliseconds: 200), height: 12, decoration: BoxDecoration(color: _targetTemp >= 55 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary, borderRadius: const BorderRadius.only(topLeft: Radius.circular(6), bottomLeft: Radius.circular(6)))),
                                         const SizedBox(height: 8),
                                       ],
                                     ),
@@ -289,7 +361,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                                     onTap: () => setState(() => _targetTemp = 68),
                                     child: Column(
                                       children: [
-                                        AnimatedContainer(duration: const Duration(milliseconds: 200), height: 12, decoration: BoxDecoration(color: _targetTemp >= 68 ? const Color(0xFFFF6B00) : const Color(0xFFF3F4F6))),
+                                        AnimatedContainer(duration: const Duration(milliseconds: 200), height: 12, decoration: BoxDecoration(color: _targetTemp >= 68 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary)),
                                         const SizedBox(height: 8),
                                       ],
                                     ),
@@ -301,7 +373,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                                     onTap: () => setState(() => _targetTemp = 85),
                                     child: Column(
                                       children: [
-                                        AnimatedContainer(duration: const Duration(milliseconds: 200), height: 12, decoration: BoxDecoration(color: _targetTemp == 85 ? const Color(0xFFFF6B00) : const Color(0xFFF3F4F6), borderRadius: const BorderRadius.only(topRight: Radius.circular(6), bottomRight: Radius.circular(6)))),
+                                        AnimatedContainer(duration: const Duration(milliseconds: 200), height: 12, decoration: BoxDecoration(color: _targetTemp == 85 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary, borderRadius: const BorderRadius.only(topRight: Radius.circular(6), bottomRight: Radius.circular(6)))),
                                         const SizedBox(height: 8),
                                       ],
                                     ),
@@ -345,7 +417,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                         width: double.infinity,
                         height: 56,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(colors: [Color(0xFFFF7A00), Color(0xFFFF5C00)]),
+                          gradient: const LinearGradient(colors: [Color(0xFFFF7A00), AppColors.primary]),
                           borderRadius: BorderRadius.circular(28),
                           boxShadow: [BoxShadow(color: const Color(0xFFFF6B00).withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 6))],
                         ),
@@ -353,10 +425,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                           color: Colors.transparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(28),
-                            onTap: () {
-                              Navigator.pop(context);
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Menu Berhasil Diperbarui!'), backgroundColor: Colors.green));
-                            },
+                            onTap: _save,
                             child: const Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
@@ -445,8 +514,12 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
     );
   }
 
-  Widget _buildTextField(String hint, {String? prefix, int maxLines = 1}) {
+  Widget _buildTextField(String hint, {String? prefix, int maxLines = 1, TextEditingController? controller, bool number = false, ValueChanged<String>? onChanged}) {
     return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      keyboardType: number ? TextInputType.number : null,
+      inputFormatters: number ? [FilteringTextInputFormatter.digitsOnly] : null,
       maxLines: maxLines,
       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
       decoration: InputDecoration(
@@ -455,7 +528,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
         prefixText: prefix,
         prefixStyle: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 14),
         filled: true,
-        fillColor: const Color(0xFFF3F4F6),
+        fillColor: AppColors.surfaceSecondary,
         contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
       ),
@@ -470,7 +543,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFFF7A00) : const Color(0xFFF3F4F6),
+          color: isSelected ? const Color(0xFFFF7A00) : AppColors.surfaceSecondary,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(

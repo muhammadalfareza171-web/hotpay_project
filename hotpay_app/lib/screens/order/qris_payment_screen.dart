@@ -1,11 +1,16 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/theme/app_colors.dart';
 import '../../widgets/hotpay_bottom_nav.dart';
+import '../../core/services/api_service.dart';
 import '../../core/utils/active_order.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/order_session.dart';
 import '../../models/menu_item.dart';
+import '../../models/order_model.dart';
 import '../../widgets/hotpay_app_bar.dart';
 import '../../widgets/custom_button.dart';
 import 'payment_success_dialog.dart';
@@ -20,39 +25,138 @@ class QrisPaymentScreen extends StatefulWidget {
 }
 
 class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
-  late MenuItem _item;
-  int _secondsRemaining = 245; // Mulai dari 04:05 (hitung mundur ke 04:00)
-  Timer? _timer;
-  bool _hasTriggeredSuccess = false;
+  MenuItem get _item => widget.item!;
+
+  Timer? _countdown;
+  Timer? _poller;
+  int _secondsRemaining = 0;
+  bool _creating = true;
+  bool _handled = false;
+  bool _polling = false;
+  String? _error;
+  String? _qrCodeUrl;
+  String? _qrString;
+  bool _isSimulated = false;
+
+  String get _orderCode => OrderSession.orderLabel;
 
   @override
   void initState() {
     super.initState();
-    _item = widget.item ?? MenuItem.sampleMenuItems[2]; // Default Mie Sagu
-    _startTimer();
+    if (widget.item == null) {
+      _creating = false;
+      _error = 'Menu tidak ditemukan. Silakan pilih menu lagi.';
+    } else {
+      _createOrder();
+    }
   }
 
-  void _startTimer() {
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+  /// Buat pesanan di server: harga & stok dicek server, QRIS dibuat lewat Midtrans.
+  Future<void> _createOrder() async {
+    setState(() {
+      _creating = true;
+      _error = null;
+      _handled = false;
+    });
+
+    final res = await ApiService.checkout(
+      productId: int.tryParse(_item.id) ?? 0,
+      quantity: OrderSession.quantity,
+    );
+    if (!mounted) return;
+
+    if (res['success'] != true || res['data'] is! Map) {
+      setState(() {
+        _creating = false;
+        _error = res['message']?.toString() ?? 'Gagal membuat pesanan.';
+      });
+      return;
+    }
+
+    final data = Map<String, dynamic>.from(res['data'] as Map);
+    final payment = data['payment'] is Map ? Map<String, dynamic>.from(data['payment'] as Map) : <String, dynamic>{};
+
+    OrderSession.orderCode = data['order_code']?.toString() ?? '';
+    if (data['order'] is Map) {
+      OrderSession.order = OrderModel.fromJson(Map<String, dynamic>.from(data['order'] as Map));
+    }
+
+    setState(() {
+      _creating = false;
+      _qrCodeUrl = payment['qr_code_url']?.toString();
+      _qrString = payment['qr_string']?.toString();
+      _isSimulated = payment['is_simulated'] == true;
+      _secondsRemaining =
+          (payment['expires_in_seconds'] is num) ? (payment['expires_in_seconds'] as num).toInt() : 900;
+    });
+    _startCountdown();
+    _startPolling();
+  }
+
+  void _startCountdown() {
+    _countdown?.cancel();
+    _countdown = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
       if (_secondsRemaining > 0) {
-        setState(() {
-          _secondsRemaining--;
-        });
-        // Ketika countdown mencapai 4 menit (04:00), otomatis munculkan pop up pembayaran berhasil
-        if (_secondsRemaining <= 240 && !_hasTriggeredSuccess) {
-          _hasTriggeredSuccess = true;
-          _timer?.cancel();
-          _onPaymentSuccess();
-        }
+        setState(() => _secondsRemaining--);
       } else {
-        _timer?.cancel();
+        t.cancel();
+        _poll(); // biarkan server yang menentukan: kedaluwarsa atau terlanjur dibayar
       }
     });
   }
 
+  void _startPolling() {
+    _poller?.cancel();
+    _poller = Timer.periodic(const Duration(seconds: 3), (_) => _poll());
+  }
+
+  void _stopTimers() {
+    _countdown?.cancel();
+    _poller?.cancel();
+  }
+
+  /// Status asli dari server (Midtrans webhook / pengecekan status).
+  Future<void> _poll() async {
+    if (_handled || _polling || OrderSession.orderCode.isEmpty) return;
+    _polling = true;
+    try {
+      final st = await ApiService.getProcessStatus(OrderSession.orderCode);
+      if (!mounted || _handled || st.isEmpty) return;
+
+      final trx = st['transaction_status']?.toString();
+      if (trx == 'paid' || trx == 'processing' || trx == 'completed') {
+        _handled = true;
+        _stopTimers();
+        await _onPaymentSuccess();
+      } else if (trx == 'expired' || trx == 'cancelled' || trx == 'failed') {
+        _handled = true;
+        _stopTimers();
+        setState(() {
+          _error = trx == 'expired'
+              ? 'Waktu pembayaran habis. Silakan pesan ulang.'
+              : 'Pembayaran dibatalkan atau gagal. Silakan pesan ulang.';
+        });
+      }
+    } finally {
+      _polling = false;
+    }
+  }
+
+  /// Hanya muncul bila server memakai QR simulasi (tanpa kunci Midtrans) di mode pengembangan.
+  Future<void> _simulate() async {
+    final r = await ApiService.simulatePayment(OrderSession.orderCode);
+    if (!mounted) return;
+    if (!r.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r.message)));
+      return;
+    }
+    _poll();
+  }
+
   @override
   void dispose() {
-    _timer?.cancel();
+    _stopTimers();
     super.dispose();
   }
 
@@ -62,16 +166,18 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
     return '$minutes:$seconds';
   }
 
-  void _onPaymentSuccess() {
+  Future<void> _onPaymentSuccess() async {
+    final fresh = await ApiService.getOrder(OrderSession.orderCode);
+    if (fresh != null) OrderSession.order = fresh;
     if (!mounted) return;
     ActiveOrder.start(_item); // pesanan mulai dimasak
-    PaymentSuccessDialog.show(context, item: _item);
+    PaymentSuccessDialog.show(context, item: _item, orderId: OrderSession.orderLabel);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: AppColors.background,
       appBar: const HotPayAppBar(
         showBackButton: true,
         showProfile: true,
@@ -108,8 +214,8 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                         const SizedBox(height: 2),
                         Row(
                           children: [
-                            const Text(
-                              '#SB-98284',
+                            Text(
+                              _orderCode,
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
@@ -146,7 +252,7 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          CurrencyFormatter.format(OrderSession.totalFor(_item)),
+                          CurrencyFormatter.format(widget.item == null ? 0 : OrderSession.totalFor(_item)),
                           style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
@@ -184,7 +290,7 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                                 fontSize: 18,
                                 fontWeight: FontWeight.w900,
                                 fontStyle: FontStyle.italic,
-                                color: Color(0xFF1E2022),
+                                color: AppColors.textPrimary,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -192,7 +298,7 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFE5E7EB),
+                                color: AppColors.border,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: const Text(
@@ -214,7 +320,7 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                               width: 14,
                               height: 14,
                               decoration: const BoxDecoration(
-                                color: Color(0xFFEF4444),
+                                color: AppColors.danger,
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -224,7 +330,7 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFFEF4444),
+                                color: AppColors.danger,
                               ),
                             ),
                           ],
@@ -241,7 +347,7 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
+                        border: Border.all(color: AppColors.border, width: 1),
                       ),
                       child: Stack(
                         alignment: Alignment.center,
@@ -250,26 +356,26 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                           Positioned(
                             top: 0,
                             left: 0,
-                            child: Container(width: 24, height: 4, color: const Color(0xFFEF4444)),
+                            child: Container(width: 24, height: 4, color: AppColors.danger),
                           ),
                           Positioned(
                             top: 0,
                             left: 0,
-                            child: Container(width: 4, height: 24, color: const Color(0xFFEF4444)),
+                            child: Container(width: 4, height: 24, color: AppColors.danger),
                           ),
                           Positioned(
                             bottom: 0,
                             right: 0,
-                            child: Container(width: 24, height: 4, color: const Color(0xFFEF4444)),
+                            child: Container(width: 24, height: 4, color: AppColors.danger),
                           ),
                           Positioned(
                             bottom: 0,
                             right: 0,
-                            child: Container(width: 4, height: 24, color: const Color(0xFFEF4444)),
+                            child: Container(width: 4, height: 24, color: AppColors.danger),
                           ),
 
-                          // QR Pattern (Custom Drawn QR Graphic)
-                          _buildQrGraphic(),
+                          // QR Pattern (Midtrans dynamic QRIS / Custom Graphic)
+                          _buildQrContent(),
 
                           // Center HotPay Mini Mark
                           Container(
@@ -334,27 +440,64 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Save to Gallery Button
-              CustomButton(
-                type: ButtonType.outline,
-                text: 'SIMPAN KODE QR KE GALERI',
-                leadingIcon: const Icon(Icons.download_rounded, size: 18, color: AppColors.textPrimary),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Kode QR berhasil disimpan ke galeri!')),
-                  );
-                },
-              ),
-              const SizedBox(height: 14),
+              if (_error != null) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFFECACA)),
+                  ),
+                  child: Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFFB91C1C)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                CustomButton(
+                  type: ButtonType.outline,
+                  text: widget.item == null ? 'KEMBALI' : 'COBA LAGI',
+                  onPressed: widget.item == null ? () => Navigator.pop(context) : _createOrder,
+                ),
+                const SizedBox(height: 14),
+              ] else if (_isSimulated && !_creating) ...[
+                CustomButton(
+                  type: ButtonType.outline,
+                  text: 'SIMULASIKAN PEMBAYARAN (MODE DEV)',
+                  leadingIcon: const Icon(Icons.bug_report_outlined, size: 18, color: AppColors.textPrimary),
+                  onPressed: _simulate,
+                ),
+                const SizedBox(height: 14),
+              ],
 
-              // Auto-detection status badge (otomatis memverifikasi pembayaran saat countdown 4 menit)
+              // Hanya build debug: simulator sandbox Midtrans meminta URL gambar QR (bukan QR string).
+              if (kDebugMode && _error == null && !_creating && (_qrCodeUrl ?? '').isNotEmpty) ...[
+                CustomButton(
+                  type: ButtonType.outline,
+                  text: 'SALIN URL QR (SIMULATOR MIDTRANS)',
+                  leadingIcon: const Icon(Icons.link_rounded, size: 18, color: AppColors.textPrimary),
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    await Clipboard.setData(ClipboardData(text: _qrCodeUrl!));
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('URL QR disalin. Tempel di QRIS Simulator Midtrans.')),
+                    );
+                  },
+                ),
+                const SizedBox(height: 14),
+              ],
+
+              // Status menunggu pembayaran (diperbarui dari server tiap 3 detik)
+              if (_error == null && !_creating)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4),
+                  color: AppColors.kioskBannerBg,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFDCFCE7)),
+                  border: Border.all(color: AppColors.kioskBannerBorder),
                 ),
                 child: const Row(
                   children: [
@@ -388,73 +531,59 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
     );
   }
 
-  Widget _buildQrGraphic() {
-    return Container(
+  Widget _buildQrContent() {
+    if (_creating) {
+      return const SizedBox(
+        width: 170,
+        height: 170,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final hasQrString = (_qrString ?? '').isNotEmpty;
+    final hasQrUrl = (_qrCodeUrl ?? '').isNotEmpty;
+    if (_error != null || (!hasQrString && !hasQrUrl)) {
+      return const SizedBox(
+        width: 170,
+        height: 170,
+        child: Center(
+          child: Icon(Icons.qr_code_2_rounded, size: 72, color: Color(0xFFD1D5DB)),
+        ),
+      );
+    }
+
+    // Utama: QR digambar di perangkat dari qr_string. Tidak bergantung pada unduhan gambar dari
+    // server lain (bisa gagal, terutama di Flutter Web karena CORS) dan tidak mengirim isi
+    // pembayaran ke layanan pihak ketiga.
+    if (hasQrString) {
+      return QrImageView(
+        data: _qrString!,
+        size: 170,
+        padding: EdgeInsets.zero,
+        backgroundColor: Colors.white,
+        errorCorrectionLevel: QrErrorCorrectLevel.M,
+      );
+    }
+
+    // Cadangan bila server hanya mengirim URL gambar dari Midtrans.
+    return Image.network(
+      _qrCodeUrl!,
       width: 170,
       height: 170,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: CustomPaint(
-        painter: _QrisPatternPainter(),
+      fit: BoxFit.contain,
+      loadingBuilder: (c, child, p) => p == null
+          ? child
+          : const SizedBox(width: 170, height: 170, child: Center(child: CircularProgressIndicator())),
+      errorBuilder: (c, e, st) => const SizedBox(
+        width: 170,
+        height: 170,
+        child: Center(
+          child: Text(
+            'QR gagal dimuat.\nKembali lalu pesan ulang.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12),
+          ),
+        ),
       ),
     );
   }
-}
-
-class _QrisPatternPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF1E2022)
-      ..style = PaintingStyle.fill;
-
-    const blockSize = 6.0;
-    final cols = (size.width / blockSize).floor();
-    final rows = (size.height / blockSize).floor();
-
-    // Deterministic pseudo-random pattern for QR looks
-    for (int r = 0; r < rows; r++) {
-      for (int c = 0; c < cols; c++) {
-        // Corners big markers
-        final inTopLeft = (r < 7 && c < 7);
-        final inTopRight = (r < 7 && c >= cols - 7);
-        final inBottomLeft = (r >= rows - 7 && c < 7);
-
-        if (inTopLeft || inTopRight || inBottomLeft) {
-          // outer border
-          final isBorder = (r == 0 || r == 6 || c == 0 || c == 6) && inTopLeft ||
-              (r == 0 || r == 6 || c == cols - 7 || c == cols - 1) && inTopRight ||
-              (r == rows - 7 || r == rows - 1 || c == 0 || c == 6) && inBottomLeft;
-          // center dot
-          final isCenter = (r >= 2 && r <= 4 && c >= 2 && c <= 4) && inTopLeft ||
-              (r >= 2 && r <= 4 && c >= cols - 5 && c <= cols - 3) && inTopRight ||
-              (r >= rows - 5 && r <= rows - 3 && c >= 2 && c <= 4) && inBottomLeft;
-
-          if (isBorder || isCenter) {
-            canvas.drawRect(
-              Rect.fromLTWH(c * blockSize, r * blockSize, blockSize - 0.5, blockSize - 0.5),
-              paint,
-            );
-          }
-        } else {
-          // Center clearing for logo
-          if (r >= rows ~/ 2 - 3 && r <= rows ~/ 2 + 3 && c >= cols ~/ 2 - 3 && c <= cols ~/ 2 + 3) {
-            continue;
-          }
-          // QR noise pattern
-          if ((r * 13 + c * 17 + (r ^ c)) % 3 == 0) {
-            canvas.drawRect(
-              Rect.fromLTWH(c * blockSize, r * blockSize, blockSize - 0.5, blockSize - 0.5),
-              paint,
-            );
-          }
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

@@ -3,13 +3,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme/app_colors.dart';
 import '../../widgets/auth_widgets.dart';
+import '../../core/services/api_service.dart';
+import '../../core/utils/guest_mode.dart';
+import '../../core/utils/session.dart';
 
-/// Layar OTP hanya dipakai pada alur DAFTAR.
-/// Buka dengan: Navigator.pushNamed(context, '/otp', arguments: nomorHp);
+/// Layar OTP untuk dua alur:
+/// - DAFTAR (default): Navigator.pushNamed(context, '/otp', arguments: nomorHp);
+/// - LENGKAPI AKUN GOOGLE ([attachToAccount] = true): pengguna sudah masuk, OTP dipakai
+///   menautkan nomor WhatsApp ke akunnya; [newPassword] (opsional) ikut disimpan.
 /// (nomorHp tanpa 0 / +62 di depan, mis. "81234567890")
 class OtpScreen extends StatefulWidget {
   final String? phone;
-  const OtpScreen({super.key, this.phone});
+  final bool attachToAccount;
+  final String? newPassword;
+
+  const OtpScreen({
+    super.key,
+    this.phone,
+    this.attachToAccount = false,
+    this.newPassword,
+  });
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -82,8 +95,15 @@ class _OtpScreenState extends State<OtpScreen>
     });
   }
 
-  void _resend() {
-    // BACKEND: minta server mengirim ulang OTP ke WhatsApp.
+  Future<void> _resend() async {
+    final result = widget.attachToAccount
+        ? await ApiService.requestPhoneOtp(phone: _phone)
+        : await ApiService.sendOtp(phone: _phone, action: 'register');
+    if (!mounted) return;
+    if (result['success'] != true) {
+      showAuthSnack(context, result['message']?.toString() ?? 'Gagal mengirim ulang kode OTP.');
+      return;
+    }
     setState(() {
       for (var i = 0; i < _otp.length; i++) {
         _otp[i] = '';
@@ -91,7 +111,7 @@ class _OtpScreenState extends State<OtpScreen>
       _activeDigit = 0;
     });
     _startTimer();
-    showAuthSnack(context, 'Kode baru telah dikirim');
+    showAuthSnack(context, 'Jika nomor valid, kode baru telah dikirim ke WhatsApp Anda');
   }
 
   void _onKeyPress(String val) {
@@ -116,13 +136,38 @@ class _OtpScreenState extends State<OtpScreen>
 
   String get _currentOtpString => _otp.join();
 
-  void _verify() {
+  bool _verifying = false;
+
+  void _verify() async {
+    if (_verifying) return;
     if (_currentOtpString.length != 4) {
       showAuthSnack(context, 'Harap masukkan 4 digit kode OTP');
       return;
     }
-    // BACKEND: verifikasi kode ke server; lanjut hanya jika benar.
-    Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
+    _verifying = true;
+    final result = widget.attachToAccount
+        ? await ApiService.verifyPhone(
+            phone: _phone,
+            otpCode: _currentOtpString,
+            password: widget.newPassword,
+          )
+        : await ApiService.verifyOtp(phone: _phone, otpCode: _currentOtpString, action: 'register');
+    _verifying = false;
+    if (!mounted) return;
+    if (result['success'] == true) {
+      if (widget.attachToAccount) {
+        // Pengguna sudah login lewat Google; nomor kini terverifikasi.
+        Session.phoneCompleted();
+        showAuthSnack(context, 'Nomor WhatsApp berhasil ditautkan');
+      } else {
+        // Token sudah disimpan oleh ApiService.verifyOtp: baru sekarang akun dianggap masuk.
+        Session.loginAsUser();
+      }
+      GuestMode.exit();
+      Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
+    } else {
+      showAuthSnack(context, result['message'] ?? 'Kode OTP salah.');
+    }
   }
 
   String get _displayPhone {
@@ -230,7 +275,7 @@ class _OtpScreenState extends State<OtpScreen>
           height: 64,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFFFF7A00), Color(0xFFFF5C00)],
+              colors: [Color(0xFFFF7A00), AppColors.primary],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -296,13 +341,13 @@ class _OtpScreenState extends State<OtpScreen>
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDCFCE7),
+                  color: AppColors.kioskBannerBorder,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(
                   Icons.chat_bubble_outline_rounded,
                   size: 14,
-                  color: Color(0xFF10B981),
+                  color: AppColors.success,
                 ),
               ),
               const SizedBox(width: 10),

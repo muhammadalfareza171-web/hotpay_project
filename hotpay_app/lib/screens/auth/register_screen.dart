@@ -1,9 +1,12 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/utils/session.dart';
 import '../../widgets/auth_widgets.dart';
-import 'google_auth_dialog.dart';
+import '../../core/services/api_service.dart';
+import '../../core/services/google_auth_service.dart';
+import '../../core/services/google_web_button.dart';
+import '../../core/utils/auth_flow.dart';
 import 'login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -28,9 +31,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _agreeTerms = true;
+  bool _googleLoading = false;
+  bool _submitting = false;
+  StreamSubscription<dynamic>? _googleSub;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) _initGoogleWeb();
+  }
+
+  /// Web: tombol resmi Google mengirim hasil login lewat event.
+  Future<void> _initGoogleWeb() async {
+    try {
+      await GoogleAuthService.init();
+      _googleSub = GoogleAuthService.events.listen((event) {
+        final token = GoogleAuthService.idTokenFromEvent(event);
+        if (token != null) _loginWithIdToken(token);
+      }, onError: (_) {});
+    } catch (e) {
+      if (mounted) showAuthSnack(context, e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
 
   @override
   void dispose() {
+    _googleSub?.cancel();
     _nameController.dispose();
     _phoneController.dispose();
     _emailController.dispose();
@@ -53,16 +79,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return _Strength.strong;
     }
     return _Strength.medium;
-  }
-
-  /// Simpan nomor ke SharedPreferences supaya bisa login nanti.
-  Future<void> _saveRegisteredPhone(String normalizedPhone) async {
-    final prefs = await SharedPreferences.getInstance();
-    final list = prefs.getStringList('registered_phones') ?? [];
-    if (!list.contains(normalizedPhone)) {
-      list.add(normalizedPhone);
-      await prefs.setStringList('registered_phones', list);
-    }
   }
 
   void _submit() {
@@ -92,13 +108,66 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    // BACKEND: kirim data pendaftaran + minta server mengirim OTP ke WhatsApp.
-    // Hanya alur DAFTAR yang melewati OTP. Nomor dikirim ke layar OTP.
-    //
-    // Simpan nomor yang sudah daftar agar bisa login nanti.
-    _saveRegisteredPhone(phone);
-    Session.loginAsUser();
-    Navigator.pushNamed(context, '/otp', arguments: phone);
+    // Kirim pendaftaran ke backend Laravel + kirim OTP 4 digit WhatsApp Fonnte
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    showAuthSnack(context, 'Mengirim kode OTP ke WhatsApp Anda...');
+    ApiService.register(
+      name: name,
+      phone: phone,
+      email: email,
+      password: pass,
+    ).then((result) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      // Akun BARU dianggap masuk hanya setelah OTP terverifikasi (di layar OTP).
+      // Bila akun sudah dibuat tetapi WhatsApp gagal terkirim, OTP bisa dikirim ulang di layar OTP.
+      final errors = result['errors'];
+      final accountCreated = errors is Map && errors['account_created'] == true;
+      if (result['success'] == true || accountCreated || result['status'] == 429) {
+        Navigator.pushNamed(context, '/otp', arguments: phone);
+        if (result['success'] != true) showAuthSnack(context, result['message'] ?? 'Kode OTP belum terkirim.');
+      } else {
+        showAuthSnack(context, result['message'] ?? 'Registrasi gagal.');
+      }
+    });
+  }
+
+  /// Android/iOS: buka pemilih akun Google lalu login ke backend.
+  Future<void> _googleSignIn() async {
+    if (_googleLoading) return;
+    if (!_agreeTerms) {
+      showAuthSnack(context, 'Setujui Syarat & Ketentuan terlebih dahulu');
+      return;
+    }
+    setState(() => _googleLoading = true);
+    try {
+      final idToken = await GoogleAuthService.getIdToken();
+      if (idToken == null) return; // pengguna membatalkan
+      await _loginWithIdToken(idToken);
+    } catch (e) {
+      if (mounted) {
+        showAuthSnack(context, e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
+    }
+  }
+
+  /// Kirim ID Token ke backend (dipakai Android dan web).
+  Future<void> _loginWithIdToken(String idToken) async {
+    if (!_agreeTerms) {
+      if (mounted) showAuthSnack(context, 'Setujui Syarat & Ketentuan terlebih dahulu');
+      return;
+    }
+    final result = await ApiService.googleLogin(idToken: idToken);
+    if (!mounted) return;
+    if (result['success'] == true) {
+      // Token sudah disimpan oleh ApiService.googleLogin.
+      finishGoogleLogin(context, result);
+    } else {
+      showAuthSnack(context, result['message']?.toString() ?? 'Masuk dengan Google gagal.');
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -121,6 +190,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Column(
                   children: [
                     const AuthHeading(
+                      icon: Icons.person_add_alt_1_rounded,
                       dark: 'Daftar Akun untuk',
                       accent: 'Akses Lengkap',
                       subtitle:
@@ -128,18 +198,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     const SizedBox(height: 20),
                     _buildFormCard(),
-                    const SizedBox(height: 26),
-                    const Text(
-                      'ATAU DAFTAR LEBIH CEPAT DENGAN',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: AuthStyle.icon,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 24),
+                    const AuthOrDivider('ATAU DAFTAR LEBIH CEPAT'),
+                    const SizedBox(height: 14),
                     _buildGoogleButton(),
                   ],
                 ),
@@ -240,6 +301,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
           AuthPrimaryButton(
             label: 'Daftar Akun Baru',
+            loading: _submitting,
             onTap: _agreeTerms ? _submit : null,
           ),
         ],
@@ -257,17 +319,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
     switch (s) {
       case _Strength.weak:
         text = 'Lemah';
-        color = const Color(0xFFEF4444);
+        color = AppColors.danger;
         icon = Icons.error_outline_rounded;
         break;
       case _Strength.medium:
         text = 'Sedang';
-        color = const Color(0xFFF59E0B);
+        color = AppColors.warning;
         icon = Icons.info_outline_rounded;
         break;
       default:
         text = 'Kuat';
-        color = const Color(0xFF10B981);
+        color = AppColors.success;
         icon = Icons.check_circle_outline_rounded;
     }
 
@@ -339,6 +401,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Widget _buildGoogleButton() {
+    if (kIsWeb) {
+      return Center(
+        child: SizedBox(width: 280, height: 44, child: renderGoogleWebButton(signUp: true)),
+      );
+    }
     return Container(
       width: double.infinity,
       height: 50,
@@ -357,9 +424,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => GoogleAuthDialog.show(context),
+          onTap: _googleSignIn,
           child: Center(
-            child: Row(
+            child: _googleLoading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                  )
+                : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 ShaderMask(
@@ -386,7 +459,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(width: 10),
                 const Text(
-                  'Google',
+                  'Daftar dengan Google',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,

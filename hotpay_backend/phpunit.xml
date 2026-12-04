@@ -32,5 +32,20 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Kunci lingkungan uji: .env asli (token Fonnte, kunci Midtrans production) TIDAK boleh dipakai test,
+             agar test tidak menembak layanan sungguhan / mengirim WhatsApp nyata dan hasilnya selalu sama. -->
+        <env name="MIDTRANS_MODE" value="sandbox"/>
+        <env name="MIDTRANS_SANDBOX_SERVER_KEY" value="SB-Mid-server-TESTKEY"/>
+        <env name="MIDTRANS_SANDBOX_CLIENT_KEY" value="SB-Mid-client-TESTKEY"/>
+        <env name="MIDTRANS_SANDBOX_SIGNATURE_KEY" value=""/>
+        <env name="MIDTRANS_PRODUCTION_SERVER_KEY" value=""/>
+        <env name="MIDTRANS_PRODUCTION_CLIENT_KEY" value=""/>
+        <env name="MIDTRANS_PRODUCTION_SIGNATURE_KEY" value=""/>
+        <env name="MIDTRANS_SERVER_KEY" value=""/>
+        <env name="MIDTRANS_CLIENT_KEY" value=""/>
+        <env name="PAYMENT_ALLOW_SIMULATION" value="false"/>
+        <env name="MIDTRANS_MOCK_FALLBACK" value="false"/>
+        <env name="FONNTE_TOKEN" value="test-fonnte-token"/>
+        <env name="SUPPORT_WHATSAPP" value=""/>
     </php>
 </phpunit>

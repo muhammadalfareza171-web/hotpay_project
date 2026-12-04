@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/guest_mode.dart';
 import '../../core/utils/session.dart';
 import '../../core/utils/operator_session.dart';
 import '../../widgets/auth_widgets.dart';
+import '../../widgets/google_login_section.dart';
+import '../../core/services/api_service.dart';
 import 'forgot_password_dialog.dart';
 import 'register_screen.dart';
 
@@ -20,6 +21,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
+  bool _loading = false;
 
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -42,14 +44,8 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// Cek apakah nomor sudah pernah daftar (disimpan di SharedPreferences saat register)
-  Future<bool> _isPhoneRegistered(String normalizedPhone) async {
-    final prefs = await SharedPreferences.getInstance();
-    final registered = prefs.getStringList('registered_phones') ?? [];
-    return registered.contains(normalizedPhone);
-  }
-
   void _submit() async {
+    if (_loading) return;
     final rawPhone = _phoneController.text.trim();
     final phone = normalizePhone(rawPhone);
     final password = _passwordController.text;
@@ -63,36 +59,49 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    // ΓöÇΓöÇ CEK OPERATOR ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
-    if (OperatorSession.validate(phone, password) ||
-        OperatorSession.validate(rawPhone, password)) {
-      OperatorSession.loginAsOperator();
-      GuestMode.exit();
-      if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(
-          context, '/operator-main', (route) => false);
-      return;
-    }
+    // ── CEK OPERATOR ──────────────────────────────────────────────
+    setState(() => _loading = true);
 
-    // ΓöÇΓöÇ CEK CUSTOMER: harus sudah daftar ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
-    final registered = await _isPhoneRegistered(phone);
+    // 1) Login pelanggan ke backend (kredensial divalidasi server).
+    final loginResult = await ApiService.login(phone: phone, password: password);
     if (!mounted) return;
 
-    if (!registered) {
-      showAuthSnack(
-        context,
-        'Nomor belum terdaftar. Silakan daftar terlebih dahulu.',
-      );
+    if (loginResult['success'] == true) {
+      setState(() => _loading = false);
+      Session.loginAsUser();
+      GuestMode.exit();
+      Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
       return;
     }
 
-    // Login customer berhasil
-    Session.loginAsUser();
-    GuestMode.exit();
-    Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
+    // Nomor belum diverifikasi OTP: arahkan ke layar OTP.
+    final errors = loginResult['errors'];
+    if (loginResult['status'] == 403 && errors is Map && errors['needs_verification'] == true) {
+      setState(() => _loading = false);
+      showAuthSnack(context, loginResult['message']?.toString() ?? 'Nomor belum diverifikasi.');
+      ApiService.sendOtp(phone: phone, action: 'register');
+      Navigator.pushNamed(context, '/otp', arguments: phone);
+      return;
+    }
+
+    // 2) Bukan pelanggan? Coba akun operator (juga divalidasi server).
+    if (loginResult['status'] == 401) {
+      final opResult = await ApiService.operatorLogin(phone: phone, password: password);
+      if (!mounted) return;
+      if (opResult['success'] == true) {
+        setState(() => _loading = false);
+        OperatorSession.loginAsOperator();
+        GuestMode.exit();
+        Navigator.pushNamedAndRemoveUntil(context, '/operator-main', (route) => false);
+        return;
+      }
+    }
+
+    setState(() => _loading = false);
+    showAuthSnack(context, loginResult['message']?.toString() ?? 'Nomor atau kata sandi tidak valid.');
   }
 
-  // Masuk sebagai tamu ΓåÆ riwayat & pesanan akan terkunci.
+  // Masuk sebagai tamu → riwayat & pesanan akan terkunci.
   void _goAsGuest() {
     Session.loginAsGuest();
     GuestMode.enter();
@@ -116,11 +125,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   children: [
                     const AuthHeading(
+                      icon: Icons.local_fire_department_rounded,
                       dark: 'Sajian\nHangat,',
                       accent: 'Siap 3 Menit!',
                       subtitle:
                           'Nikmati hidangan langsung\ndari vending machine pintar terdekat.',
                     ),
+                    const SizedBox(height: 14),
+                    const AuthFeatureChips(),
                     const SizedBox(height: 20),
                     AuthCard(
                       child: Column(
@@ -137,6 +149,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 22),
+                    const GoogleLoginSection(),
                     const SizedBox(height: 14),
                     _buildGuestButton(),
                   ],
@@ -188,7 +202,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        AuthPrimaryButton(label: 'Masuk', onTap: _submit),
+        AuthPrimaryButton(label: 'Masuk', loading: _loading, onTap: _submit),
         const SizedBox(height: 16),
         Center(
           child: Row(
@@ -219,31 +233,43 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildGuestButton() {
     return Container(
       width: double.infinity,
-      height: 48,
       decoration: BoxDecoration(
-        color: const Color(0xFFEDEEFA),
-        borderRadius: BorderRadius.circular(24),
+        color: Colors.white.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFD9DDF5), width: 1.2),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(18),
           onTap: _goAsGuest,
-          child: const Center(
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.shopping_bag_outlined,
-                    size: 16, color: AppColors.textPrimary),
-                SizedBox(width: 8),
-                Text(
-                  'Pesan Cepat sebagai Tamu',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
+                Icon(Icons.shopping_bag_outlined, size: 20, color: AppColors.primary),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pesan Cepat sebagai Tamu',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        'Tanpa daftar. Riwayat transaksi tidak tersimpan.',
+                        style: TextStyle(fontSize: 11, color: AuthStyle.muted),
+                      ),
+                    ],
                   ),
                 ),
+                Icon(Icons.chevron_right_rounded, color: AuthStyle.muted),
               ],
             ),
           ),

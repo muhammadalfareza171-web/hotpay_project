@@ -3,32 +3,35 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\PublicUrl;
+use App\Models\Product;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 
 class SplashController extends Controller
 {
+    /** Data carousel layar pembuka, diambil dari produk aktif di database. */
     public function getCarouselData(): JsonResponse
     {
-        // Data statis untuk purwarupa, nantinya bisa dihubungkan ke Database (Model)
-        $slides = [
-            [
-                'id' => 1,
-                'image_url' => 'https://example.com/images/mie_goreng.jpg', // Ganti dengan URL aset asli Anda
-                'badge_primary' => '85°C Freshly Cooked',
-                'badge_secondary' => '100% Higienis',
-            ],
-            [
-                'id' => 2,
-                'image_url' => 'https://example.com/images/roti_goreng.jpg',
-                'badge_primary' => '85°C Freshly Cooked',
-                'badge_secondary' => '100% Higienis',
-            ],
-        ];
+        $slides = Product::where('is_active', true)
+            ->with('slots')
+            ->orderByDesc('rating')
+            ->orderBy('product_id')
+            ->take(4)
+            ->get()
+            ->map(function (Product $p) {
+                $temp = $p->slots->first()?->temperature;
 
-        return response()->json([
-            'success' => true,
-            'data' => $slides,
-            'message' => 'Splash carousel data retrieved successfully.'
-        ], 200);
+                return [
+                    'id' => $p->product_id,
+                    'name' => $p->product_name,
+                    'image_url' => PublicUrl::make($p->image_url),
+                    'badge_primary' => ($temp ? $temp . '°C ' : '') . 'Freshly Cooked',
+                    'badge_secondary' => $p->hygiene_spec ?: 'Higienis',
+                    'price' => (int) round((float) $p->price),
+                ];
+            });
+
+        return ApiResponse::success($slides, 'Data carousel.');
     }
 }

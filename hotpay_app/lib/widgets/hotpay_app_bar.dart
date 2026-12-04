@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/theme/app_colors.dart';
+import '../core/utils/guest_mode.dart';
+import '../core/utils/profile_store.dart';
+import '../core/utils/session.dart';
 import 'hotpay_logo.dart';
+import 'profile_avatar.dart';
 
 class HotPayAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool showBackButton;
@@ -101,27 +105,45 @@ class HotPayAppBar extends StatelessWidget implements PreferredSizeWidget {
                     () {
                       Navigator.pushNamed(context, '/profile');
                     },
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFC27838).withValues(alpha: 0.95),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
+                // Foto profil bila ada; kalau belum, ikon orang seperti sebelumnya.
+                child: ListenableBuilder(
+                  listenable: ProfileStore.instance,
+                  builder: (context, _) {
+                    final store = ProfileStore.instance;
+                    final hasPhoto = !GuestMode.isGuest &&
+                        !Session.isGuest &&
+                        (store.photo != null ||
+                            (store.avatarUrl ?? '').isNotEmpty);
+                    return Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFC27838).withValues(alpha: 0.95),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.person_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
+                      child: hasPhoto
+                          ? ProfileAvatar(
+                              radius: 18,
+                              photo: store.photo,
+                              photoUrl: store.avatarUrl,
+                              initials: store.initials,
+                            )
+                          : const Center(
+                              child: Icon(
+                                Icons.person_rounded,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                    );
+                  },
                 ),
               ),
             ],

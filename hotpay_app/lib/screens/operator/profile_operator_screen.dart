@@ -2,18 +2,42 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'inventory_screen.dart';
 import 'revenue_screen.dart';
+import '../../core/services/api_service.dart';
 import '../../core/utils/operator_session.dart';
 import '../../core/utils/session.dart';
 import '../../core/utils/guest_mode.dart';
+import '../../core/theme/app_colors.dart';
 
-class ProfileOperatorScreen extends StatelessWidget {
+class ProfileOperatorScreen extends StatefulWidget {
   const ProfileOperatorScreen({super.key});
 
   @override
+  State<ProfileOperatorScreen> createState() => _ProfileOperatorScreenState();
+}
+
+class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
+  Map<String, dynamic> _op = {};
+
+  @override
+  void initState() {
+    super.initState();
+    ApiService.getOperatorProfile().then((p) {
+      if (mounted) setState(() => _op = p);
+    });
+  }
+
+  Map<String, dynamic> get _kiosk {
+    final list = _op['assigned_kiosks'];
+    return (list is List && list.isNotEmpty && list.first is Map) ? Map<String, dynamic>.from(list.first as Map) : <String, dynamic>{};
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final kiosk = _kiosk;
+    final online = kiosk['status']?.toString() == 'Online';
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
-        statusBarColor: Color(0xD9EAEDFF),
+        statusBarColor: AppColors.header,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
       ),
@@ -25,7 +49,7 @@ class ProfileOperatorScreen extends StatelessWidget {
             // 1. App Bar Dengan Header Menyatu Penuh
             // ==========================================
             Container(
-              color: const Color(0xD9EAEDFF),
+              color: AppColors.header,
               child: SafeArea(
                 bottom: false,
                 child: Padding(
@@ -135,18 +159,18 @@ class ProfileOperatorScreen extends StatelessWidget {
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      const Text('ID #OP-88219', style: TextStyle(color: Colors.black54, fontSize: 10, fontWeight: FontWeight.bold)),
+                                      Text('ID ${_op['id_operator'] ?? '-'}', style: TextStyle(color: Colors.black54, fontSize: 10, fontWeight: FontWeight.bold)),
                                     ],
                                   ),
                                   const SizedBox(height: 6),
-                                  const Text('Siti Rahmawati', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
-                                  const Text('Operator', style: TextStyle(color: Colors.black54, fontSize: 12)),
+                                  Text(_op['name']?.toString() ?? '-', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
+                                  Text(_op['phone']?.toString() ?? 'Operator', style: const TextStyle(color: Colors.black54, fontSize: 12)),
                                   const SizedBox(height: 4),
-                                  const Row(
+                                  Row(
                                     children: [
-                                      Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF8D3B00)),
-                                      SizedBox(width: 4),
-                                      Text('Batam', style: TextStyle(color: Color(0xFF8D3B00), fontSize: 12, fontWeight: FontWeight.bold)),
+                                      const Icon(Icons.location_on_outlined, size: 14, color: Color(0xFF8D3B00)),
+                                      const SizedBox(width: 4),
+                                      Text(kiosk['location']?.toString().split(',').last.trim() ?? '-', style: TextStyle(color: Color(0xFF8D3B00), fontSize: 12, fontWeight: FontWeight.bold)),
                                     ],
                                   )
                                 ],
@@ -174,14 +198,14 @@ class ProfileOperatorScreen extends StatelessWidget {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(color: const Color(0xFFE8EEFE), borderRadius: BorderRadius.circular(6)),
-                                  child: const Text('VM-01', style: TextStyle(color: Color(0xFF1E293B), fontSize: 11, fontWeight: FontWeight.w900)),
+                                  child: Text('${kiosk['kiosk_id'] ?? '-'}', style: TextStyle(color: Color(0xFF1E293B), fontSize: 11, fontWeight: FontWeight.w900)),
                                 ),
                                 const SizedBox(width: 12),
-                                const Expanded(child: Text('PT.Jaya abadi, Mukakuning', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF1E1E2C)))),
+                                Expanded(child: Text(kiosk['location']?.toString() ?? '-', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF1E1E2C)))),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(color: const Color(0xFF69FFA0), borderRadius: BorderRadius.circular(12)),
-                                  child: const Text('Normal', style: TextStyle(color: Color(0xFF008940), fontSize: 10, fontWeight: FontWeight.bold)),
+                                  decoration: BoxDecoration(color: online ? const Color(0xFF69FFA0) : const Color(0xFFFFCDD2), borderRadius: BorderRadius.circular(12)),
+                                  child: Text(online ? 'Online' : 'Offline', style: TextStyle(color: online ? const Color(0xFF008940) : const Color(0xFFB71C1C), fontSize: 10, fontWeight: FontWeight.bold)),
                                 ),
                               ],
                             ),
@@ -192,8 +216,8 @@ class ProfileOperatorScreen extends StatelessWidget {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Row(children: [const Icon(Icons.thermostat, color: Color(0xFFD84315), size: 16), const SizedBox(width: 6), Text('Suhu: 84°C', style: TextStyle(fontSize: 12, color: Colors.grey.shade800))]),
-                                  Row(children: [const Icon(Icons.inventory_2_outlined, color: Color(0xFFD84315), size: 16), const SizedBox(width: 6), Text('Kapasitas: 25/60', style: TextStyle(fontSize: 12, color: Colors.grey.shade800))]),
+                                  Row(children: [const Icon(Icons.thermostat, color: Color(0xFFD84315), size: 16), const SizedBox(width: 6), Text('Status: ${online ? 'Terhubung' : 'Terputus'}', style: TextStyle(fontSize: 12, color: Colors.grey.shade800))]),
+                                  Row(children: [const Icon(Icons.inventory_2_outlined, color: Color(0xFFD84315), size: 16), const SizedBox(width: 6), Text('Kapasitas: ${kiosk['capacity_current'] ?? '-'}/${kiosk['capacity_max'] ?? '-'}', style: TextStyle(fontSize: 12, color: Colors.grey.shade800))]),
                                 ],
                               ),
                             )
@@ -228,7 +252,7 @@ class ProfileOperatorScreen extends StatelessWidget {
                                 );
                               },
                             ),
-                            const Padding(padding: EdgeInsets.symmetric(horizontal: 16.0), child: Divider(height: 1, thickness: 1, color: Color(0xFFF3F4F6))),
+                            const Padding(padding: EdgeInsets.symmetric(horizontal: 16.0), child: Divider(height: 1, thickness: 1, color: AppColors.surfaceSecondary)),
                             _buildListMenu(
                               icon: Icons.receipt_long_outlined,
                               iconColor: const Color(0xFF1E293B),
@@ -254,7 +278,7 @@ class ProfileOperatorScreen extends StatelessWidget {
                         onPressed: () {
                           // Aksi Keluar Akun Operator -> Kembali ke Welcome/Login
                           OperatorSession.logout();
-                          Session.logout();
+                          Session.expire();
                           GuestMode.exit();
                           Navigator.pushNamedAndRemoveUntil(
                             context,

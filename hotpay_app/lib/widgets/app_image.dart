@@ -27,15 +27,32 @@ class AppImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget imageWidget = Image.asset(
-      assetPath,
-      width: width,
-      height: height,
-      fit: fit,
-      errorBuilder: (context, error, stackTrace) {
-        return _buildFallback();
-      },
-    );
+    final isNetwork = assetPath.startsWith('http://') || assetPath.startsWith('https://');
+    Widget imageWidget = assetPath.isEmpty
+        ? _buildFallback()
+        : isNetwork
+            ? Image.network(
+                assetPath,
+                width: width,
+                height: height,
+                fit: fit,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return SizedBox(
+                    width: width,
+                    height: height,
+                    child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  );
+                },
+                errorBuilder: (context, error, stackTrace) => _buildFallback(),
+              )
+            : Image.asset(
+                assetPath,
+                width: width,
+                height: height,
+                fit: fit,
+                errorBuilder: (context, error, stackTrace) => _buildFallback(),
+              );
 
     return ClipRRect(
       borderRadius: borderRadius ?? BorderRadius.zero,
@@ -124,14 +141,14 @@ class AppImage extends StatelessWidget {
       icon = Icons.bakery_dining_rounded;
     } else if (isQris) {
       gradient = const LinearGradient(
-        colors: [Color(0xFFF3F4F6), Color(0xFFE5E7EB)],
+        colors: [AppColors.surfaceSecondary, AppColors.border],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       );
       icon = Icons.qr_code_2_rounded;
     } else if (isOperator) {
       gradient = const LinearGradient(
-        colors: [Color(0xFF6EE7B7), Color(0xFF3B82F6)],
+        colors: [Color(0xFF6EE7B7), AppColors.info],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       );

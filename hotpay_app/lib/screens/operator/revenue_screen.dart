@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../core/receipt/file_exporter.dart';
+import '../../core/services/api_service.dart';
+import '../../widgets/app_image.dart';
 import 'dashboard_screen.dart';
 import 'inventory_screen.dart';
 import 'widgets/notification_sheet.dart';
+import 'operator_orders_screen.dart';
 import 'profile_operator_screen.dart';
+import '../../core/theme/app_colors.dart';
 
 class RevenueScreen extends StatefulWidget {
   const RevenueScreen({super.key});
@@ -15,43 +20,175 @@ class RevenueScreen extends StatefulWidget {
 class _RevenueScreenState extends State<RevenueScreen> {
   int _selectedTrend = 0; // 0: Hari, 1: Minggu, 2: Bulan
   String _selectedExportPeriod = 'Hari Ini';
+  String _exportFormat = 'xlsx'; // xlsx | csv
+  bool _exporting = false;
   
-  // Data Grafik (Menyesuaikan dengan Figma & Video)
-  final Map<int, Map<String, dynamic>> _trendData = {
-    0: { 
-      'title': 'Harian (Bulan Oktober)',
-      'avg': 'Rp470.000/hari',
-      'target': 'Rp550.000',
-      'labels': ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'],
-      'values': [0.5, 0.6, 0.4, 0.7, 0.6, 1.0, 0.8], 
-      'peak': 'Sabtu (Rp610k)',
-      'current': 'Rp450k',
-    },
-    1: { 
-      'title': 'Bulan Oktober 2026',
-      'avg': 'Rp2.95jt/mgg',
-      'target': 'Rp3.50jt',
-      'labels': ['Mgg 1', 'Mgg 2', 'Mgg 3', 'Mgg 4'],
-      'values': [0.7, 0.85, 1.0, 0.95],
-      'peak': 'Mgg 3 (Rp3.4jt)',
-      'current': 'Rp3.1jt',
-    },
-    2: { 
-      'title': 'Tahun 2026',
-      'avg': 'Rp11.2 jt/bln',
-      'target': 'Rp13.5jt',
-      'labels': ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun'],
-      'values': [0.7, 0.75, 0.85, 0.8, 1.0, 0.95],
-      'peak': 'Mei (Rp13.2jt)',
-      'current': 'Rp12.85 jt',
-    }
+  Map<String, dynamic>? _rev;
+  bool _loading = true;
+  bool _loadFailed = false;
+  DateTime? _updatedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  /// Laporan pendapatan dihitung server dari tabel transaksi yang sudah dibayar.
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+    });
+    final data = await ApiService.getOperatorRevenue();
+    if (!mounted) return;
+    setState(() {
+      _rev = data;
+      _loadFailed = data == null;
+      _loading = false;
+      if (data != null) _updatedAt = DateTime.now();
+    });
+  }
+
+  static const _periodKeys = {
+    'Hari Ini': 'today',
+    'Minggu Ini': 'week',
+    'Bulan Ini': 'month',
+    'Tahun Ini': 'year',
   };
+
+  /// Ekspor laporan keuangan (KF06): server menyusun berkas, aplikasi menyimpannya.
+  /// Web: langsung terunduh. Android/iOS: lembar bagikan (pilih "Simpan ke Berkas / Drive").
+  Future<void> _exportReport() async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    final messenger = ScaffoldMessenger.of(context);
+    String message;
+    try {
+      final file = await ApiService.downloadRevenueExport(
+        period: _periodKeys[_selectedExportPeriod] ?? 'today',
+        format: _exportFormat,
+      );
+      if (!file.ok) {
+        message = file.error ?? 'Gagal mengekspor laporan.';
+      } else {
+        final outcome = await saveFile(
+          bytes: file.bytes!,
+          fileName: file.fileName,
+          mimeType: _exportFormat == 'csv'
+              ? 'text/csv'
+              : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        );
+        switch (outcome) {
+          case SaveOutcome.downloaded:
+            message = 'Laporan ${file.fileName} berhasil diunduh.';
+          case SaveOutcome.sharedSheet:
+            message = 'Pilih "Simpan ke Berkas" atau Drive untuk menyimpan laporan.';
+          case SaveOutcome.failed:
+            message = 'Laporan berhasil dibuat tetapi gagal disimpan di perangkat ini.';
+        }
+      }
+    } catch (_) {
+      message = 'Gagal mengekspor laporan. Coba lagi.';
+    }
+    if (mounted) setState(() => _exporting = false);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _formatChip(String value, String label) {
+    final selected = _exportFormat == value;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _exportFormat = value),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFE8F5E9) : const Color(0xFFF8F9FA),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: selected ? const Color(0xFF2E7D32) : Colors.transparent),
+          ),
+          child: Center(
+            child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: selected ? const Color(0xFF2E7D32) : Colors.black87)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Map<String, dynamic> get _summary =>
+      _rev?['summary'] is Map ? Map<String, dynamic>.from(_rev!['summary'] as Map) : <String, dynamic>{};
+  List<Map<String, dynamic>> get _top => _rev?['top_products'] is List
+      ? (_rev!['top_products'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+      : <Map<String, dynamic>>[];
+
+  Map<String, dynamic>? get _dashLike => _rev == null ? null : {'trends': _rev!['trends']};
+
+  // ---------- format ----------
+  String _rp(num v) {
+    final n = v.round();
+    final digits = n.abs().toString();
+    final buf = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buf.write('.');
+      buf.write(digits[i]);
+    }
+    return 'Rp${n < 0 ? '-' : ''}$buf';
+  }
+
+  String _rpShort(num v) {
+    if (v >= 1000000) return 'Rp${(v / 1000000).toStringAsFixed(v >= 10000000 ? 0 : 1)}jt';
+    if (v >= 1000) return 'Rp${(v / 1000).round()}k';
+    return 'Rp${v.round()}';
+  }
+
+  /// Bentuk data grafik dari /dashboard/operator -> trends (0 harian, 1 mingguan, 2 bulanan).
+  Map<int, Map<String, dynamic>> get _trendData {
+    final raw = _dashLike?['trends'];
+    Map<String, dynamic>? pick(int i) {
+      if (raw is List && raw.length > i && raw[i] is Map) return Map<String, dynamic>.from(raw[i] as Map);
+      if (raw is Map && raw['$i'] is Map) return Map<String, dynamic>.from(raw['$i'] as Map);
+      return null;
+    }
+
+    Map<String, dynamic> build(int i) {
+      final t = pick(i);
+      if (t == null) {
+        return {
+          'title': _loading ? 'Memuat...' : 'Data belum tersedia',
+          'avg': '-',
+          'labels': <String>['-'],
+          'values': <double>[0.0],
+          'peak': '-',
+          'current': 'Rp0',
+        };
+      }
+      final labels = List<String>.from((t['labels'] as List).map((e) => e.toString()));
+      final vals = (t['values'] as List).map((e) => (e as num).toDouble()).toList();
+      final maxV = vals.isEmpty ? 0.0 : vals.reduce((a, b) => a > b ? a : b);
+      final norm = vals.map((v) => maxV <= 0 ? 0.02 : (v / maxV).clamp(0.02, 1.0).toDouble()).toList();
+      final peak = t['peak'];
+      return {
+        'title': t['title']?.toString() ?? '',
+        'avg': '${_rp((t['average'] as num?) ?? 0)}${t['unit'] ?? ''}',
+        'labels': labels,
+        'values': norm,
+        'peak': peak is Map ? '${peak['label']} (${_rpShort((peak['value'] as num?) ?? 0)})' : '-',
+        'current': _rpShort((t['current'] as num?) ?? 0),
+      };
+    }
+
+    return {0: build(0), 1: build(1), 2: build(2)};
+  }
+
 
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
-        statusBarColor: Color(0xD9EAEDFF),
+        statusBarColor: AppColors.header,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
       ),
@@ -63,7 +200,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
             // 1. App Bar Dengan Header Menyatu Penuh
             // ==========================================
             Container(
-              color: const Color(0xD9EAEDFF),
+              color: AppColors.header,
               child: SafeArea(
                 bottom: false,
                 child: Padding(
@@ -130,11 +267,12 @@ class _RevenueScreenState extends State<RevenueScreen> {
                               ],
                             ),
                           ),
-                          const Row(
+                          Row(
                             children: [
-                              Icon(Icons.access_time, color: Color(0xFF8D3B00), size: 14),
-                              SizedBox(width: 4),
-                              Text('Update: 10:20 WIB', style: TextStyle(color: Colors.black87, fontSize: 11, fontWeight: FontWeight.bold)),
+                              const Icon(Icons.access_time, color: Color(0xFF8D3B00), size: 14),
+                              const SizedBox(width: 4),
+                              Text('Update: ${_updatedAt == null ? '-' : '${_updatedAt!.hour.toString().padLeft(2, '0')}:${_updatedAt!.minute.toString().padLeft(2, '0')}'}', style: const TextStyle(color: Colors.black87, fontSize: 11, fontWeight: FontWeight.bold)),
+                              IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.refresh, size: 16, color: Color(0xFF8D3B00)), onPressed: _load),
                             ],
                           )
                         ],
@@ -146,7 +284,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
                         children: [
                           Icon(Icons.storefront, size: 16, color: Color(0xFF8D3B00)),
                           SizedBox(width: 6),
-                          Text('Penjualan #VM001', style: TextStyle(color: Colors.black54, fontSize: 14)),
+                          Text('Penjualan kios', style: TextStyle(color: Colors.black54, fontSize: 14)),
                         ],
                       ),
                       const SizedBox(height: 24),
@@ -171,7 +309,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
                               ],
                             ),
                             const SizedBox(height: 12),
-                            const Text('Rp450.000', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
+                            Text(_rp((_summary['today'] as num?) ?? 0), style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
                           ],
                         ),
                       ),
@@ -180,9 +318,9 @@ class _RevenueScreenState extends State<RevenueScreen> {
                       // --- KARTU MINGGU & BULAN ---
                       Row(
                         children: [
-                          Expanded(child: _buildSubRevenueCard('Minggu Ini', 'Rp2.100.000', Icons.date_range_outlined)),
+                          Expanded(child: _buildSubRevenueCard('Minggu Ini', _rp((_summary['this_week'] as num?) ?? 0), Icons.date_range_outlined)),
                           const SizedBox(width: 16),
-                          Expanded(child: _buildSubRevenueCard('Bulan Ini', 'Rp8.450.000', Icons.calendar_month_outlined)),
+                          Expanded(child: _buildSubRevenueCard('Bulan Ini', _rp((_summary['this_month'] as num?) ?? 0), Icons.calendar_month_outlined)),
                         ],
                       ),
                       const SizedBox(height: 24),
@@ -192,15 +330,75 @@ class _RevenueScreenState extends State<RevenueScreen> {
                       const SizedBox(height: 32),
 
                       // --- DAFTAR MAKANAN TERLARIS ---
-                      const Text('Makanan Terlaris Bulan Ini', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
+                      const Text('Makanan Terlaris', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
                       const SizedBox(height: 4),
-                      const Text('Berdasarkan total volume penjualan September', style: TextStyle(color: Colors.black54, fontSize: 11)),
+                      const Text('Berdasarkan total pendapatan pesanan yang sudah dibayar', style: TextStyle(color: Colors.black54, fontSize: 11)),
                       const SizedBox(height: 16),
                       
-                      _buildTopProductItem('Mie Tarempa Ori', '25 porsi • Rp20.000/porsi', 'Rp500.000', 0.45, '45% total', 'assets/images/mie_tarempa.jpeg'),
-                      _buildTopProductItem('Mie Sagu', '18 porsi • Rp18.000/porsi', 'Rp324.000', 0.30, '30% total', 'assets/images/mie_sagu.jpeg'),
-                      _buildTopProductItem('Luti Gendang Ikan', '14 porsi • Rp15.000/porsi', 'Rp210.000', 0.18, '18% total', 'assets/images/luti_gendang.jpeg', progressColor: Colors.green),
+                      if (_loading)
+                        const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator()))
+                      else if (_loadFailed)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 24),
+                          child: Center(child: Column(children: [
+                            const Text('Laporan tidak dapat dimuat.', style: TextStyle(color: Colors.black54)),
+                            const SizedBox(height: 8),
+                            OutlinedButton(onPressed: _load, child: const Text('Coba Lagi')),
+                          ])),
+                        )
+                      else if (_top.isEmpty)
+                        const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: Text('Belum ada penjualan.', style: TextStyle(color: Colors.black54))))
+                      else
+                        ...List.generate(_top.length, (i) {
+                          final t = _top[i];
+                          final totalRev = _top.fold<num>(0, (a, e) => a + ((e['total_revenue'] as num?) ?? 0));
+                          final share = totalRev <= 0 ? 0.0 : (((t['total_revenue'] as num?) ?? 0) / totalRev).toDouble();
+                          return _buildTopProductItem(
+                            t['product_name']?.toString() ?? '-',
+                            '${t['total_sold']} porsi • ${_rp((t['price'] as num?) ?? 0)}/porsi',
+                            _rp((t['total_revenue'] as num?) ?? 0),
+                            share.clamp(0.0, 1.0).toDouble(),
+                            '${(share * 100).round()}% dari 5 teratas',
+                            t['image_url']?.toString() ?? '',
+                            progressColor: i == 0 ? const Color(0xFFFF6B00) : Colors.green,
+                          );
+                        }),
                       const SizedBox(height: 32),
+
+                      // --- PEMANTAUAN TRANSAKSI (KF06) ---
+                      Material(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OperatorOrdersScreen())),
+                          child: Padding(
+                            padding: const EdgeInsets.all(18),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(12)),
+                                  child: const Icon(Icons.receipt_long_rounded, color: Color(0xFFD84315)),
+                                ),
+                                const SizedBox(width: 16),
+                                const Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Pantau Semua Transaksi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
+                                      SizedBox(height: 4),
+                                      Text('Status pembayaran & pesanan, cari, dan filter', style: TextStyle(fontSize: 10.5, color: Colors.black54)),
+                                    ],
+                                  ),
+                                ),
+                                Icon(Icons.chevron_right_rounded, color: Colors.black45),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
 
                       // --- KOTAK EKSPOR EXCEL ---
                       Container(
@@ -251,27 +449,40 @@ class _RevenueScreenState extends State<RevenueScreen> {
                                 Expanded(child: _buildExportPeriodButton('Tahun Ini')),
                               ],
                             ),
+                            const SizedBox(height: 16),
+                            const Text('FORMAT BERKAS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF8D3B00), letterSpacing: 0.5)),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                _formatChip('xlsx', 'Excel (.xlsx)'),
+                                const SizedBox(width: 12),
+                                _formatChip('csv', 'CSV (.csv)'),
+                              ],
+                            ),
                             const SizedBox(height: 24),
-                            
+
                             // Tombol Download Gradient
                             ElevatedButton(
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Mengunduh Laporan Periode $_selectedExportPeriod...'), backgroundColor: const Color(0xFFD84315)));
-                              },
+                              onPressed: _exporting ? null : _exportReport,
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFFFF6B00),
                                 minimumSize: const Size(double.infinity, 54),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                                 elevation: 0,
                               ),
-                              child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.download_rounded, color: Colors.white, size: 20),
-                                  SizedBox(width: 8),
-                                  Text('Download File Excel Sekarang', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
-                                ],
-                              ),
+                              child: _exporting
+                                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                                  : Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        const Icon(Icons.download_rounded, color: Colors.white, size: 20),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          _exportFormat == 'csv' ? 'Download File CSV Sekarang' : 'Download File Excel Sekarang',
+                                          style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                                        ),
+                                      ],
+                                    ),
                             )
                           ],
                         ),
@@ -340,7 +551,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10, offset: const Offset(0, 4))]),
       child: Row(
         children: [
-          ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.asset(imgPath, width: 60, height: 60, fit: BoxFit.cover, errorBuilder: (c,e,s) => Container(width: 60, height: 60, color: Colors.grey.shade200))),
+          ClipRRect(borderRadius: BorderRadius.circular(12), child: AppImage(assetPath: imgPath, width: 60, height: 60, fit: BoxFit.cover, placeholderLabel: title)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -435,7 +646,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               AnimatedSwitcher(duration: const Duration(milliseconds: 300), child: Text('Rata-rata: ${currentData['avg']}', key: ValueKey(currentData['avg']), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
-              AnimatedSwitcher(duration: const Duration(milliseconds: 300), child: Text('Target: ${currentData['target']}', key: ValueKey(currentData['target']), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold))),
+              const SizedBox.shrink(),
             ],
           ),
           const SizedBox(height: 24),
@@ -452,12 +663,12 @@ class _RevenueScreenState extends State<RevenueScreen> {
                   final labels = currentData['labels'] as List<String>;
                   final values = currentData['values'] as List<double>;
                   final isLast = index == labels.length - 1;
-                  final isPeak = index == labels.length - 2; 
+                  final isPeak = !isLast && values[index] >= 1.0 && (currentData['peak'] != '-');
                   return Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       if(isLast) Text(currentData['current'].split(' ').first, style: const TextStyle(fontSize: 10, color: Color(0xFFD84315), fontWeight: FontWeight.bold)),
-                      if(isPeak && _selectedTrend == 0) const Text('610k', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)), 
+                      
                       const SizedBox(height: 4),
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 500),

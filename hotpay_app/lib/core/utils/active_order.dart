@@ -31,4 +31,14 @@ class ActiveOrder {
   static void clear() {
     current.value = null;
   }
+
+  // Kode pesanan yang sudah ditutup pengguna lewat tombol SELESAI. Mencegah pesanan yang
+  // sama dibuka lagi dari server (mis. status di server belum sempat berubah jadi selesai).
+  static final Set<String> _dismissed = <String>{};
+
+  static void markDismissed(String orderCode) {
+    if (orderCode.isNotEmpty) _dismissed.add(orderCode);
+  }
+
+  static bool isDismissed(String orderCode) => _dismissed.contains(orderCode);
 }

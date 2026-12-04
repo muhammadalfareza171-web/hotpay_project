@@ -3,32 +3,77 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Http\Resources\PublicUrl;
+use App\Models\Machine;
+use App\Models\MachineSlot;
+use App\Models\Transaction;
+use App\Services\Reports\RevenueReport;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    public function getOperatorStats()
+    /** Statistik dashboard operator, seluruhnya dihitung dari database. */
+    public function getOperatorStats(): JsonResponse
     {
-        // Dalam implementasi nyata, data ini di-query dari tabel transactions, machines, dll.
-        return response()->json([
-            'status' => 'success',
-            'data' => [
-                'machine' => [
-                    'id' => 'VM001',
-                    'status' => 'AKTIF',
-                    'location' => 'PT.Jaya Abadi, Mukakuning',
-                    'temperature' => '85°C',
-                    'network' => '99ms',
-                ],
-                'summary' => [
-                    'revenue_today' => 450000,
-                    'total_transactions' => 18,
-                    'stock_remaining' => 25,
-                    'stock_total' => 60,
-                    'top_seller' => 'Mie Sagu',
-                ],
-                // Data tren dapat ditambahkan di sini...
-            ]
+        $machine = Machine::orderBy('machine_id')->first();
+        $slots = MachineSlot::query()->when($machine, fn ($q) => $q->where('machine_id', $machine->machine_id));
+
+        $topSeller = RevenueReport::topProducts(1)->first();
+        $online = $machine?->last_seen_at && $machine->last_seen_at->gt(now()->subMinutes(2));
+
+        return ApiResponse::success([
+            'machine' => $machine ? [
+                'id' => $machine->machine_code,
+                'name' => $machine->machine_name,
+                'status' => $online ? 'ONLINE' : 'OFFLINE',
+                'location' => $machine->location,
+                'last_seen_at' => $machine->last_seen_at?->toIso8601String(),
+                'target_temperature' => (int) round((float) (clone $slots)->avg('temperature')),
+            ] : null,
+            'summary' => [
+                'revenue_today' => RevenueReport::summary()['today'],
+                'total_transactions' => Transaction::whereDate('created_at', today())->count(),
+                'paid_transactions' => Transaction::whereDate('paid_at', today())->whereIn('status', RevenueReport::PAID_STATUSES)->count(),
+                'stock_remaining' => (int) (clone $slots)->sum('stock_qty'),
+                'stock_total' => (int) (clone $slots)->sum('max_capacity'),
+                'top_seller' => $topSeller?->product_name,
+            ],
+            'sold_today' => $this->soldToday($machine?->machine_id),
+            'trends' => RevenueReport::trends(),
         ]);
+    }
+
+    /** Per slot: porsi & pendapatan hari ini + sisa stok (semua slot aktif, terlaris di atas). */
+    private function soldToday(?int $machineId): array
+    {
+        $sales = DB::table('transaction_items')
+            ->join('transactions', 'transaction_items.transaction_id', '=', 'transactions.transaction_id')
+            ->whereIn('transactions.status', RevenueReport::PAID_STATUSES)
+            ->whereBetween('transactions.paid_at', [now()->startOfDay(), now()->endOfDay()])
+            ->select('transaction_items.slot_id', DB::raw('SUM(transaction_items.quantity) as qty'), DB::raw('SUM(transaction_items.subtotal) as revenue'))
+            ->groupBy('transaction_items.slot_id')
+            ->get()
+            ->keyBy('slot_id');
+
+        return MachineSlot::with('product')
+            ->when($machineId, fn ($q) => $q->where('machine_id', $machineId))
+            ->where('is_active', true)
+            ->whereNotNull('product_id')
+            ->get()
+            ->map(fn (MachineSlot $slot) => [
+                'product_name' => $slot->product?->product_name,
+                'slot_code' => $slot->slot_code,
+                'image_url' => PublicUrl::make($slot->product?->image_url),
+                'sold' => (int) ($sales[$slot->slot_id]->qty ?? 0),
+                'revenue' => (int) round((float) ($sales[$slot->slot_id]->revenue ?? 0)),
+                'stock_qty' => (int) $slot->stock_qty,
+                'capacity' => (int) $slot->max_capacity,
+                'is_low' => (int) $slot->stock_qty <= (int) $slot->low_stock_threshold,
+            ])
+            ->sortByDesc('sold')
+            ->values()
+            ->all();
     }
 }

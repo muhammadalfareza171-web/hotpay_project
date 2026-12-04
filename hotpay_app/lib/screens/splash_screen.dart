@@ -245,7 +245,7 @@ class _SplashScreenState extends State<SplashScreen> {
           height: 58,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFFFF7A00), Color(0xFFFF5C00)],
+              colors: [Color(0xFFFF7A00), AppColors.primary],
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
             ),
@@ -338,7 +338,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     fontWeight: FontWeight.w600,
                     color: Color(0xFF374151),
                     decoration: TextDecoration.underline,
-                    decorationColor: Color(0xFF6B7280),
+                    decorationColor: AppColors.textLight,
                   ),
                 ),
               ],
@@ -425,7 +425,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 decoration: BoxDecoration(
                   color: isActive
                       ? const Color(0xFFFB923C)
-                      : const Color(0xFFE5E7EB),
+                      : AppColors.border,
                   borderRadius: BorderRadius.circular(10),
                 ),
               );

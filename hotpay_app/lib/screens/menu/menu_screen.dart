@@ -3,6 +3,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/currency_formatter.dart';
 import '../../models/menu_item.dart';
+import '../../core/services/api_service.dart';
 import '../../widgets/hotpay_app_bar.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/status_badge.dart';
@@ -25,7 +26,27 @@ class MenuScreen extends StatefulWidget {
 class _MenuScreenState extends State<MenuScreen> {
   String _selectedCategory = 'Semua';
   final List<String> _categories = ['Semua', 'Makanan Berat', 'Camilan'];
-  final List<MenuItem> _allItems = MenuItem.sampleMenuItems;
+  List<MenuItem> _allItems = [];
+  bool _isLoading = true;
+  bool _loadFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchProducts();
+  }
+
+  Future<void> _fetchProducts() async {
+    setState(() => _isLoading = true);
+    final items = await ApiService.getProducts();
+    if (mounted) {
+      setState(() {
+        _loadFailed = items == null;
+        if (items != null) _allItems = items;
+        _isLoading = false;
+      });
+    }
+  }
 
   List<MenuItem> get _filteredItems {
     if (_selectedCategory == 'Semua') return _allItems;
@@ -34,7 +55,7 @@ class _MenuScreenState extends State<MenuScreen> {
 
   void _onOrderTapped(MenuItem item) {
     if (!item.isAvailable) {
-      OutOfStockDialog.show(context, item);
+      OutOfStockDialog.show(context, item, candidates: _allItems);
       return;
     }
     MenuDetailSheet.show(context, item);
@@ -53,7 +74,7 @@ class _MenuScreenState extends State<MenuScreen> {
         ),
       ),
       child: Scaffold(
-        backgroundColor: const Color(0xFFF5F7FB),
+        backgroundColor: AppColors.background,
         appBar: const HotPayAppBar(
           showBackButton: false,
           showProfile: true,
@@ -207,18 +228,57 @@ class _MenuScreenState extends State<MenuScreen> {
             ),
 
             // Menu Items List
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final item = _filteredItems[index];
-                    return _buildFoodCard(item);
-                  },
-                  childCount: _filteredItems.length,
+            if (_isLoading)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
+                ),
+              )
+            else if (_loadFailed)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Menu tidak dapat dimuat. Periksa koneksi internet / server lalu coba lagi.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton(onPressed: _fetchProducts, child: const Text('Coba Lagi')),
+                    ],
+                  ),
+                ),
+              )
+            else if (_filteredItems.isEmpty)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: Text(
+                      'Tidak ada menu makanan yang tersedia di mesin.',
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                    ),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final item = _filteredItems[index];
+                      return _buildFoodCard(item);
+                    },
+                    childCount: _filteredItems.length,
+                  ),
                 ),
               ),
-            ),
 
             // Kiosk status: ikut tergulir di akhir daftar (sesuai foto)
             const SliverPadding(

@@ -44,8 +44,9 @@ return [
             'host' => env('MAIL_HOST', '127.0.0.1'),
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
-            'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            // App Password Gmail ditampilkan Google dengan spasi (abcd efgh ...): spasi dibuang otomatis.
+            'password' => env('MAIL_PASSWORD') !== null ? str_replace(' ', '', trim((string) env('MAIL_PASSWORD'))) : null,
+            'timeout' => 20, // detik; lebih pendek dari batas tunggu aplikasi (30 dtk) agar error tampil rapi
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 

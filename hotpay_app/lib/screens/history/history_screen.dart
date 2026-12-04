@@ -1,14 +1,26 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/order_session.dart';
+import '../../core/utils/profile_store.dart';
+import '../../core/utils/active_order.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../models/menu_item.dart';
 import '../../models/order_model.dart';
+import '../../core/services/api_service.dart';
 import '../../widgets/hotpay_app_bar.dart';
 import '../../widgets/app_image.dart';
+import '../../widgets/profile_avatar.dart';
 import '../menu/menu_detail_sheet.dart';
 import '../menu/out_of_stock_dialog.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
+
+  static final ValueNotifier<int> _refreshTick = ValueNotifier<int>(0);
+
+  /// Minta riwayat + ringkasan dimuat ulang (dipanggil saat tab Riwayat dibuka,
+  /// karena layar ini disimpan di IndexedStack dan tidak dibangun ulang).
+  static void refresh() => _refreshTick.value++;
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
@@ -16,7 +28,7 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> {
   // Warna sesuai desain
-  static const Color _bg = Color(0xFFF5F7FB);
+  static const Color _bg = AppColors.background;
   static const Color _panel = Color(0xFFEEEDFB);
   static const Color _ink = Color(0xFF1E1B3A);
   static const Color _peach = Color(0xFFFFDCC8);
@@ -24,33 +36,94 @@ class _HistoryScreenState extends State<HistoryScreen> {
   static const Color _mint = Color(0xFFD7F7E5);
   static const Color _mintText = Color(0xFF047857);
 
-  /// Nama menu yang sedang dimasak (sama dengan banner "Sedang Dipanaskan").
-  static const String _activeItemName = 'Mie Sagu';
-
   String _selectedFilter = 'Semua';
   final List<String> _filters = ['Semua', 'Selesai', 'Diproses'];
   final _searchController = TextEditingController();
+  List<OrderModel> _realOrders = [];
+  bool _isLoading = true;
+  bool _loadFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchHistory();
+    _refreshProfile();
+    HistoryScreen._refreshTick.addListener(_onRefreshRequested);
+  }
+
+  void _onRefreshRequested() {
+    _fetchHistory(silent: true);
+    _refreshProfile();
+  }
+
+  void _refreshProfile() {
+    ApiService.getUserProfile().then((u) {
+      if (u != null && mounted) setState(() => ProfileStore.instance.load(u));
+    });
+  }
+
+  /// [silent] = tanpa spinner (daftar lama tetap tampil sampai data baru tiba).
+  Future<void> _fetchHistory({bool silent = false}) async {
+    if (!silent) setState(() => _isLoading = true);
+    final orders = await ApiService.getOrderHistory(filter: _selectedFilter);
+    if (mounted) {
+      setState(() {
+        _loadFailed = orders == null;
+        if (orders != null) _realOrders = orders;
+        _isLoading = false;
+      });
+    }
+  }
+
+  /// Total pesanan = jumlah riwayat milik pelanggan (server menghitung dengan aturan yang sama
+  /// dengan daftar riwayat). Daftar yang sudah dimuat jadi cadangan bila profil belum tiba.
+  int get _totalOrders {
+    final fromProfile = ProfileStore.instance.totalOrders;
+    return fromProfile > _realOrders.length ? fromProfile : _realOrders.length;
+  }
+
+  /// Menu paling sering dipesan (jumlah porsi terbanyak). '-' bila belum ada pesanan.
+  String get _favoriteMenu {
+    final fromProfile = ProfileStore.instance.favoriteMenu;
+    if (fromProfile.isNotEmpty && fromProfile != '-') return fromProfile;
+
+    final qtyByMenu = <String, int>{};
+    for (final order in _realOrders) {
+      for (final line in order.items) {
+        final name = line.item.name;
+        if (name.isEmpty || name == '-') continue;
+        qtyByMenu[name] = (qtyByMenu[name] ?? 0) + line.quantity;
+      }
+    }
+    if (qtyByMenu.isEmpty) return '-';
+    return qtyByMenu.entries.reduce((a, b) => b.value > a.value ? b : a).key;
+  }
 
   @override
   void dispose() {
+    HistoryScreen._refreshTick.removeListener(_onRefreshRequested);
     _searchController.dispose();
     super.dispose();
   }
 
-  /// Penentu pesanan yang masih diproses.
-  /// GANTI dengan `order.status` kalau OrderModel kamu punya field status.
+  /// Pesanan yang masih berjalan menurut status di database.
   bool _isInProgress(OrderModel order) {
-    return order.items.first.item.name == _activeItemName;
+    return order.status == OrderStatus.pendingPayment ||
+        order.status == OrderStatus.cooking ||
+        order.status == OrderStatus.ready;
   }
+
+  String _firstItemName(OrderModel order) =>
+      order.items.isEmpty ? '-' : order.items.first.item.name;
 
   List<OrderModel> get _filteredOrders {
     final query = _searchController.text.trim().toLowerCase();
-    return OrderModel.sampleHistory.where((order) {
+    return _realOrders.where((order) {
       final inProgress = _isInProgress(order);
       if (_selectedFilter == 'Selesai' && inProgress) return false;
       if (_selectedFilter == 'Diproses' && !inProgress) return false;
       if (query.isEmpty) return true;
-      final name = order.items.first.item.name.toString().toLowerCase();
+      final name = _firstItemName(order).toLowerCase();
       return name.contains(query) ||
           order.orderId.toString().toLowerCase().contains(query);
     }).toList();
@@ -80,7 +153,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildSummaryCard(),
+              ListenableBuilder(
+                listenable: ProfileStore.instance,
+                builder: (context, _) => _buildSummaryCard(),
+              ),
               const SizedBox(height: 16),
               _buildActiveBanner(),
               const SizedBox(height: 18),
@@ -97,16 +173,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              if (orders.isEmpty)
+              if (_isLoading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 32),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (orders.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 32),
                   child: Center(
-                    child: Text(
-                      'Tidak ada riwayat yang cocok.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textMuted,
-                      ),
+                    child: Column(
+                      children: [
+                        Text(
+                          _loadFailed
+                              ? 'Riwayat tidak dapat dimuat. Periksa koneksi lalu coba lagi.'
+                              : 'Belum ada riwayat pesanan.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                        if (_loadFailed)
+                          TextButton(onPressed: _fetchHistory, child: const Text('Coba Lagi')),
+                      ],
                     ),
                   ),
                 )
@@ -135,37 +225,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
         children: [
           Row(
             children: [
-              const CircleAvatar(
+              ProfileAvatar(
                 radius: 26,
-                backgroundColor: _panel,
-                child: Text(
-                  'AP',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: _ink,
-                  ),
-                ),
+                photo: ProfileStore.instance.photo,
+                photoUrl: ProfileStore.instance.avatarUrl,
+                initials: ProfileStore.instance.initials,
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Halo, Ahmad Pratama',
+                      'Halo, ${ProfileStore.instance.name.isEmpty ? 'Pelanggan' : ProfileStore.instance.name}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: _ink,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'ID: #SB-98421',
-                      style: TextStyle(
+                      'ID: ${ProfileStore.instance.id.isEmpty ? '-' : ProfileStore.instance.id}',
+                      style: const TextStyle(
                         fontSize: 11.5,
                         color: AppColors.textMuted,
                         fontWeight: FontWeight.w600,
@@ -200,12 +284,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
               color: _panel,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Column(
                   children: [
-                    Text(
+                    const Text(
                       'Total Pesanan',
                       style: TextStyle(
                         fontSize: 11,
@@ -213,10 +297,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         color: AppColors.textMuted,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      '12',
-                      style: TextStyle(
+                      '$_totalOrders',
+                      style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.w800,
                         color: _ink,
@@ -224,27 +308,31 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     ),
                   ],
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'Menu Favorit',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textMuted,
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      const Text(
+                        'Menu Favorit',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textMuted,
+                        ),
                       ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Mie Sagu',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
+                      const SizedBox(height: 2),
+                      Text(
+                        _favoriteMenu,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -259,6 +347,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
   // =====================================================
 
   Widget _buildActiveBanner() {
+    final active = ActiveOrder.current.value;
+    if (active == null) return const SizedBox.shrink();
+    final activeName = active.item.name;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -328,13 +419,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
           const SizedBox(height: 12),
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _activeItemName,
-                      style: TextStyle(
+                      activeName,
+                      style: const TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w800,
                         color: _ink,
@@ -348,7 +439,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         SizedBox(width: 5),
                         Flexible(
                           child: Text(
-                            'Slot Dispenser A2 • Kios VM-01',
+                            '${OrderSession.slot} • ${OrderSession.kiosk}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -501,7 +592,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
   // =====================================================
 
   Widget _buildOrderCard(OrderModel order) {
-    final item = order.items.first.item;
+    final hasItems = order.items.isNotEmpty;
+    final item = hasItems ? order.items.first.item : MenuItem.empty;
+    final quantity = hasItems ? order.items.first.quantity : 1;
     final inProgress = _isInProgress(order);
 
     return Container(
@@ -596,7 +689,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${item.name} (${order.items.first.quantity}x)',
+                        '${item.name} (${quantity}x)',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
@@ -654,10 +747,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   icon: Icons.receipt_long_outlined,
                   background: _panel,
                   foreground: _ink,
+                  // Kirim seluruh pesanan agar struk berisi data transaksi asli.
                   onTap: () => Navigator.pushNamed(
                     context,
                     '/receipt',
-                    arguments: item,
+                    arguments: order,
                   ),
                 ),
               ),

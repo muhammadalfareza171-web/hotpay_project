@@ -3,7 +3,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/guest_mode.dart';
 import '../../core/utils/profile_store.dart';
 import '../../core/utils/session.dart';
-import '../../models/user_profile.dart';
+import '../../core/services/api_service.dart';
 import '../../widgets/hotpay_app_bar.dart';
 import '../../widgets/login_required_dialog.dart';
 import 'edit_profile_dialog.dart';
@@ -17,7 +17,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   // Warna sesuai desain
-  static const Color _bg = Color(0xFFF5F7FB);
+  static const Color _bg = AppColors.background;
   static const Color _panel = Color(0xFFEEEDFB);
   static const Color _ink = Color(0xFF1E1B3A);
   static const Color _brown = Color(0xFF5B4A44);
@@ -28,14 +28,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     if (GuestMode.isGuest) return; // tamu: tidak ada data profil
-    // Isi data awal profil (sekali saja) dari data pengguna contoh / backend.
-    final user = UserProfile.sampleUser;
-    _store.seed(
-      id: user.id.toString(),
-      name: user.name.toString(),
-      phone: user.phone.toString(),
-      email: 'ahmad@gmail.com', // BACKEND: ganti dengan email akun yang login
-    );
+    ApiService.getUserProfile().then((user) {
+      if (user != null && mounted) _store.load(user);
+    });
   }
 
   void _openEditProfile() {
@@ -193,6 +188,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ProfileAvatar(
                     radius: 29,
                     photo: _store.photo,
+                    photoUrl: _store.avatarUrl,
                     initials: _store.initials,
                   ),
                   const SizedBox(width: 14),
@@ -442,6 +438,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             }
             // Hapus sesi tersimpan supaya tidak auto-login lagi.
             Session.logout();
+            _store.clear();
             GuestMode.exit();
             Navigator.pushNamedAndRemoveUntil(
               context,

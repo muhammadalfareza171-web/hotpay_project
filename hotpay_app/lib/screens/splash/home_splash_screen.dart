@@ -39,7 +39,7 @@ class _HomeSplashScreenState extends State<HomeSplashScreen> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color(0xD9EAEDFF), // #EAEDFF opacity 85%
+                AppColors.header, // #EAEDFF opacity 85%
                 Color(0xFFF8F9FD),
                 Colors.white,
               ],

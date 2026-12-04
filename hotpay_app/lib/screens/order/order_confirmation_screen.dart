@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/services/api_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/utils/currency_formatter.dart';
@@ -27,13 +28,24 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
   @override
   void initState() {
     super.initState();
-    _item = widget.item ?? MenuItem.sampleMenuItems[2]; // Default Mie Sagu
+    _item = widget.item ?? MenuItem.empty;
+    _loadKiosk();
+  }
+
+  /// Nama & lokasi kios diambil dari database (tabel machines).
+  Future<void> _loadKiosk() async {
+    final m = await ApiService.getPrimaryMachine();
+    if (!mounted || m == null) return;
+    setState(() {
+      OrderSession.kioskName = m['machine_name']?.toString() ?? '';
+      OrderSession.kioskLocation = m['location']?.toString() ?? '';
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: AppColors.background,
       appBar: const HotPayAppBar(
         showBackButton: true,
         showProfile: true,
@@ -82,10 +94,10 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                                 ),
                               ),
                               const SizedBox(width: 10),
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  'Vending Machine #VM-01',
-                                  style: TextStyle(
+                                  OrderSession.kiosk,
+                                  style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.textPrimary,
@@ -96,9 +108,9 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                             ],
                           ),
                           const SizedBox(height: 10),
-                          const Text(
-                            'PT Jaya Abadi Mukakuning',
-                            style: TextStyle(
+                          Text(
+                            OrderSession.location,
+                            style: const TextStyle(
                               fontSize: 12.5,
                               color: AppColors.textSecondary,
                               fontWeight: FontWeight.w500,
@@ -145,9 +157,9 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3F4F6),
+                            color: AppColors.surfaceSecondary,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFE5E7EB)),
+                            border: Border.all(color: AppColors.border),
                           ),
                           child: Text(
                             '${OrderSession.quantity} Porsi',
@@ -364,7 +376,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFFDCFCE7),
+                                              color: AppColors.kioskBannerBorder,
                                               borderRadius: BorderRadius.circular(6),
                                             ),
                                             child: const Text(

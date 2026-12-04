@@ -1,217 +1,186 @@
 import 'package:flutter/material.dart';
+import '../../../core/services/api_service.dart';
+import '../../../widgets/app_image.dart';
+import '../../../core/theme/app_colors.dart';
 
-class QuickRestockSheet extends StatelessWidget {
-  const QuickRestockSheet({super.key});
+/// Restok cepat satu slot. Jumlah disimpan ke database lewat POST /api/operator/restock;
+/// server menolak bila melebihi kapasitas slot dan mencatat riwayat stok.
+class QuickRestockSheet extends StatefulWidget {
+  /// Slot yang bisa dipilih (format sama dengan /operator/alerts atau /operator/inventory).
+  final List<Map<String, dynamic>> slots;
+
+  /// Dipanggil setelah restok berhasil agar layar induk memuat ulang datanya.
+  final VoidCallback? onRestocked;
+
+  const QuickRestockSheet({super.key, required this.slots, this.onRestocked});
+
+  @override
+  State<QuickRestockSheet> createState() => _QuickRestockSheetState();
+}
+
+class _QuickRestockSheetState extends State<QuickRestockSheet> {
+  int _selected = 0;
+  int _added = 1;
+  bool _saving = false;
+  String? _error;
+
+  Map<String, dynamic> get _slot => widget.slots[_selected];
+  int _int(dynamic v) => v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? 0;
+  int get _current => _int(_slot['stock_qty']);
+  int get _capacity => _int(_slot['capacity'] ?? _slot['max_capacity']);
+  int get _room => (_capacity - _current).clamp(0, 100000);
+
+  @override
+  void initState() {
+    super.initState();
+    _resetAdded();
+  }
+
+  void _resetAdded() {
+    _added = _room == 0 ? 0 : _room;
+  }
+
+  Future<void> _save() async {
+    if (_saving || _added < 1) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final res = await ApiService.operatorRestock(slotId: _int(_slot['slot_id']), addedQty: _added);
+    if (!mounted) return;
+    if (!res.ok) {
+      setState(() {
+        _saving = false;
+        _error = res.message;
+      });
+      return;
+    }
+    widget.onRestocked?.call();
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context);
+    messenger.showSnackBar(SnackBar(content: Text('Slot ${_slot['slot_code']} berhasil direstok (+$_added porsi).')));
+  }
 
   @override
   Widget build(BuildContext context) {
-    // Data Dummy Tersinkronisasi (Bisa disesuaikan dengan API nantinya)
-    int currentStock = 2;
-    int maxStock = 12;
-    int addedStock = 8; // Default rekomendasi sistem (2 + 8 = 10 porsi)
+    if (widget.slots.isEmpty) return const SizedBox.shrink();
+    final total = _current + _added;
 
-    return StatefulBuilder(
-      builder: (BuildContext context, StateSetter setState) {
-        int totalAfterRestock = currentStock + addedStock;
-
-        return Container(
-          margin: const EdgeInsets.only(top: 60),
-          padding: const EdgeInsets.all(24),
-          decoration: const BoxDecoration(
-            color: Colors.white, 
-            borderRadius: BorderRadius.vertical(top: Radius.circular(32))
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)))
-              ),
-              const SizedBox(height: 16),
-              
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(12)),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.circle, color: Color(0xFF8D3B00), size: 8),
-                        SizedBox(width: 6),
-                        Text('AKSI OPERATOR KIOS • #VM001', style: TextStyle(color: Color(0xFF8D3B00), fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: Container(padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: const Color(0xFFF3F4F6), shape: BoxShape.circle), child: const Icon(Icons.close, size: 16)),
-                    onPressed: () => Navigator.pop(context),
-                  )
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text('Aksi Cepat Slot & Restok Makanan', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C), height: 1.2)),
-              const SizedBox(height: 4),
-              const Text('Pilih tindakan cepat untuk pengisian porsi atau perubahan konfigurasi slot baki.', style: TextStyle(color: Colors.black54, fontSize: 12)),
-              const SizedBox(height: 24),
-              
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: const Color(0xFFF8F9FA), borderRadius: BorderRadius.circular(20)),
-                child: Row(
-                  children: [
-                    ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.asset('assets/images/mie_sagu.jpeg', width: 60, height: 60, fit: BoxFit.cover, errorBuilder: (c,e,s) => Container(width: 60, height: 60, color: Colors.grey.shade300))),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: const Color(0xFF8D3B00), borderRadius: BorderRadius.circular(6)), child: const Text('SLOT A2', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold))),
-                              const SizedBox(width: 6),
-                              Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: const Color(0xFFFFEBEE), borderRadius: BorderRadius.circular(6)), child: const Text('Menipis', style: TextStyle(color: Color(0xFFD32F2F), fontSize: 9, fontWeight: FontWeight.bold))),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          const Text('Mie Sagu', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1E1E2C))),
-                          RichText(text: TextSpan(style: const TextStyle(fontSize: 11, color: Colors.black54), children: [const TextSpan(text: 'Tersisa '), TextSpan(text: '$currentStock', style: const TextStyle(color: Color(0xFFD32F2F), fontWeight: FontWeight.bold)), TextSpan(text: ' dari $maxStock Porsi')])),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.grey.shade200)),
-                      child: const Column(
-                        children: [
-                          Row(children: [Icon(Icons.local_fire_department, color: Color(0xFFD84315), size: 14), SizedBox(width: 4), Text('85°C', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF8D3B00)))]),
-                          Text('Pemanas Aktif', style: TextStyle(fontSize: 8, color: Colors.black38)),
-                        ],
-                      ),
-                    )
-                  ],
+    return Container(
+      margin: const EdgeInsets.only(top: 60),
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
+      padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + MediaQuery.of(context).viewInsets.bottom),
+      decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)))),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(12)),
+                  child: const Text('AKSI OPERATOR KIOS', style: TextStyle(color: Color(0xFF8D3B00), fontSize: 9, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
                 ),
+                IconButton(
+                  icon: Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: AppColors.surfaceSecondary, shape: BoxShape.circle), child: const Icon(Icons.close, size: 16)),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text('Restok Makanan', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
+            const SizedBox(height: 4),
+            const Text('Masukkan jumlah porsi yang baru diisi ke baki slot.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+            const SizedBox(height: 16),
+            if (widget.slots.length > 1)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: List.generate(widget.slots.length, (i) {
+                  final s = widget.slots[i];
+                  return ChoiceChip(
+                    label: Text('${s['slot_code']} • ${s['product_name']}'),
+                    selected: _selected == i,
+                    onSelected: (_) => setState(() {
+                      _selected = i;
+                      _error = null;
+                      _resetAdded();
+                    }),
+                  );
+                }),
               ),
-              const SizedBox(height: 24),
-              
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            if (widget.slots.length > 1) const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: const Color(0xFFF8F9FA), borderRadius: BorderRadius.circular(20)),
+              child: Row(
                 children: [
-                  const Text('Jumlah Tambah Porsi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
-                  Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(12)), child: Text('Slot Max $maxStock', style: const TextStyle(color: Color(0xFF2E7D32), fontSize: 10, fontWeight: FontWeight.bold))),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildCounterButton(Icons.remove, () { if (addedStock > 0) setState(() => addedStock--); }, false),
-                  
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: AppImage(assetPath: _slot['image_url']?.toString() ?? '', width: 60, height: 60, placeholderLabel: _slot['product_name']?.toString()),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
                     child: Column(
-                      key: ValueKey(addedStock),
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('$addedStock', style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: Color(0xFFB73B00))),
-                        const Text('Porsi Tambahan', style: TextStyle(fontSize: 10, color: Colors.black54, fontWeight: FontWeight.bold)),
+                        Text('SLOT ${_slot['slot_code']}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.black54)),
+                        Text(_slot['product_name']?.toString() ?? '-', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text('Stok saat ini $_current / $_capacity porsi', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                       ],
                     ),
                   ),
-                  
-                  _buildCounterButton(Icons.add, () { if (currentStock + addedStock < maxStock) setState(() => addedStock++); }, true),
                 ],
               ),
-              const SizedBox(height: 16),
-              
-              Row(
-                children: [
-                  Expanded(child: _buildPresetButton('+2 Porsi', () => setState(() => addedStock = (currentStock + 2 <= maxStock) ? 2 : maxStock - currentStock), addedStock == 2)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _buildPresetButton('+4 Porsi', () => setState(() => addedStock = (currentStock + 4 <= maxStock) ? 4 : maxStock - currentStock), addedStock == 4)),
-                  const SizedBox(width: 8),
-                  Expanded(flex: 2, child: _buildPresetButton('+${maxStock - currentStock} (Isi Penuh 100%)', () => setState(() => addedStock = maxStock - currentStock), addedStock == (maxStock - currentStock))),
-                ],
-              ),
-              const SizedBox(height: 24),
-              
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Kapasitas Slot Setelah\nRestok', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black87)),
-                  Text('$totalAfterRestock / $maxStock Porsi', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2E7D32))),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Row(
-                  children: [
-                    if (currentStock > 0) Expanded(flex: currentStock, child: Container(height: 14, color: const Color(0xFFC78D71))), 
-                    if (addedStock > 0) Expanded(flex: addedStock, child: AnimatedContainer(duration: const Duration(milliseconds: 300), height: 14, color: const Color(0xFFFF7A00))), 
-                    if (maxStock - totalAfterRestock > 0) Expanded(flex: maxStock - totalAfterRestock, child: AnimatedContainer(duration: const Duration(milliseconds: 300), height: 14, color: const Color(0xFFF3F4F6))), 
-                  ],
+            ),
+            const SizedBox(height: 20),
+            const Text('Tambah porsi', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton.filledTonal(onPressed: _added > 1 ? () => setState(() => _added--) : null, icon: const Icon(Icons.remove)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text('$_added', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900)),
                 ),
+                IconButton.filledTonal(onPressed: _added < _room ? () => setState(() => _added++) : null, icon: const Icon(Icons.add)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: Text(
+                _room == 0 ? 'Baki sudah penuh.' : 'Stok setelah restok: $total / $_capacity porsi',
+                style: const TextStyle(color: Colors.black54, fontSize: 12),
               ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('$currentStock Porsi Eksisting', style: const TextStyle(fontSize: 10, color: Colors.black54)),
-                  Text('+$addedStock Porsi Baru', style: const TextStyle(fontSize: 10, color: Color(0xFFB73B00), fontWeight: FontWeight.bold)),
-                ],
-              ),
-              
-              const SizedBox(height: 32),
-              
-              Container(
-                width: double.infinity,
-                height: 56,
-                decoration: BoxDecoration(color: const Color(0xFFB73B00), borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: const Color(0xFFB73B00).withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 6))]),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      Navigator.pop(context); // Tutup sheet
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Berhasil menambah $addedStock porsi ke Slot A2!'), backgroundColor: Colors.green, behavior: SnackBarBehavior.floating));
-                    },
-                    child: const Center(
-                      child: Text('Konfirmasi Restok', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w600)),
             ],
-          ),
-        );
-      }
-    );
-  }
-
-  Widget _buildCounterButton(IconData icon, VoidCallback onTap, bool isAdd) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: isAdd ? const Color(0xFFFF6B00) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: isAdd ? Colors.transparent : Colors.grey.shade300)),
-        child: Icon(icon, color: isAdd ? Colors.white : Colors.black87),
-      ),
-    );
-  }
-
-  Widget _buildPresetButton(String label, VoidCallback onTap, bool isSelected) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(color: isSelected ? const Color(0xFFFFE0B2) : const Color(0xFFF4F5F7), borderRadius: BorderRadius.circular(12)),
-        child: Center(child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isSelected ? const Color(0xFF8D3B00) : Colors.black87))),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF6B00),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                ),
+                onPressed: (_saving || _added < 1) ? null : _save,
+                child: _saving
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('Simpan Restok', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
       ),
     );
   }

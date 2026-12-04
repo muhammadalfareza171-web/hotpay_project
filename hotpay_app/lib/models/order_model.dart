@@ -11,19 +11,36 @@ enum OrderStatus {
 class OrderItem {
   final MenuItem item;
   final int quantity;
-  final String notes;
 
-  const OrderItem({
-    required this.item,
-    this.quantity = 1,
-    this.notes = 'Pedas Sedang • Telur',
-  });
+  const OrderItem({required this.item, this.quantity = 1});
 
   int get totalPrice => item.price * quantity;
+
+  factory OrderItem.fromJson(Map<String, dynamic> json) {
+    final raw = json['item'];
+    return OrderItem(
+      item: raw is Map<String, dynamic>
+          ? MenuItem.fromJson(raw)
+          : const MenuItem(
+              id: '',
+              name: 'Menu HotPay',
+              category: '',
+              description: '',
+              fullDescription: '',
+              price: 0,
+              availablePortions: 0,
+              rating: 0,
+              imageAsset: '',
+            ),
+      quantity: (json['quantity'] is num) ? (json['quantity'] as num).toInt() : 1,
+    );
+  }
 }
 
+/// Pesanan dari database (tabel transactions). Semua nilai dikirim server.
 class OrderModel {
-  final String orderId;
+  final String orderId; // label pendek untuk tampilan, mis. #AB12CD
+  final String orderCode; // kode unik lengkap, dipakai untuk API
   final List<OrderItem> items;
   final int totalAmount;
   final String orderTime;
@@ -33,84 +50,67 @@ class OrderModel {
   final String paymentMethod;
   final String rrnTid;
   final OrderStatus status;
+  final String? completedTime;
+  final String? paidTime;
 
   const OrderModel({
     required this.orderId,
+    required this.orderCode,
     required this.items,
     required this.totalAmount,
     required this.orderTime,
-    this.kioskName = 'Kios VM-01',
-    this.kioskLocation = 'PT Jaya Abadi Mukakuning',
-    this.dispenserSlot = 'Bay A-02',
-    this.paymentMethod = 'QRIS Dinamis',
-    this.rrnTid = '000182746194 / SB-NT-01',
+    this.kioskName = '-',
+    this.kioskLocation = '-',
+    this.dispenserSlot = '-',
+    this.paymentMethod = '-',
+    this.rrnTid = '-',
     this.status = OrderStatus.completed,
+    this.completedTime,
+    this.paidTime,
   });
 
-  static OrderModel get sampleOrder => OrderModel(
-    orderId: '#SB-98284',
-    items: [
-      OrderItem(
-        item: MenuItem.sampleMenuItems[2], // Mie Sagu
-        quantity: 1,
-        notes: 'Pedas Sedang • Telur',
-      ),
-    ],
-    totalAmount: 18000,
-    orderTime: '24 Okt 2024, 12:30:15 WIB',
-    kioskName: 'Kios VM-01 (Bay A-02)',
-    kioskLocation: 'PT Jaya Abadi Mukakuning',
-    dispenserSlot: 'Bay A-02',
-    paymentMethod: 'QRIS Dinamis',
-    rrnTid: '000182746194 / SB-NT-01',
-    status: OrderStatus.completed,
-  );
+  factory OrderModel.fromJson(Map<String, dynamic> json) {
+    OrderStatus parsed;
+    switch (json['status']?.toString()) {
+      case 'pendingPayment':
+        parsed = OrderStatus.pendingPayment;
+        break;
+      case 'cooking':
+        parsed = OrderStatus.cooking;
+        break;
+      case 'ready':
+        parsed = OrderStatus.ready;
+        break;
+      case 'cancelled':
+        parsed = OrderStatus.cancelled;
+        break;
+      default:
+        parsed = OrderStatus.completed;
+    }
 
-  static List<OrderModel> get sampleHistory => [
-    OrderModel(
-      orderId: '#SB-98284',
-      items: [
-        OrderItem(
-          item: MenuItem.sampleMenuItems[2], // Mie Sagu
-          quantity: 1,
-        ),
-      ],
-      totalAmount: 18000,
-      orderTime: 'Hari ini, 12:30 WIB',
-      kioskName: 'Kios VM-01',
-      kioskLocation: 'PT Jaya Abadi Mukakuning',
-      dispenserSlot: 'Bay A-02',
-      status: OrderStatus.completed,
-    ),
-    OrderModel(
-      orderId: '#SB-98120',
-      items: [
-        OrderItem(
-          item: MenuItem.sampleMenuItems[0], // Mie Tarempa Seafood
-          quantity: 1,
-        ),
-      ],
-      totalAmount: 28000,
-      orderTime: 'Kemarin, 19:15 WIB',
-      kioskName: 'Kios VM-01',
-      kioskLocation: 'PT Jaya Abadi Mukakuning',
-      dispenserSlot: 'Bay A-01',
-      status: OrderStatus.completed,
-    ),
-    OrderModel(
-      orderId: '#SB-97992',
-      items: [
-        OrderItem(
-          item: MenuItem.sampleMenuItems[4], // Luti Gendang Ayam
-          quantity: 1,
-        ),
-      ],
-      totalAmount: 10000,
-      orderTime: '22 Okt 2024, 14:02 WIB',
-      kioskName: 'Kios VM-01',
-      kioskLocation: 'PT Jaya Abadi Mukakuning',
-      dispenserSlot: 'Bay B-01',
-      status: OrderStatus.completed,
-    ),
-  ];
+    String text(String key) {
+      final v = json[key]?.toString();
+      return (v == null || v.isEmpty) ? '-' : v;
+    }
+
+    return OrderModel(
+      orderId: text('orderId'),
+      orderCode: json['orderCode']?.toString() ?? '',
+      items: (json['items'] is List)
+          ? (json['items'] as List).whereType<Map<String, dynamic>>().map(OrderItem.fromJson).toList()
+          : <OrderItem>[],
+      totalAmount: (json['totalAmount'] is num)
+          ? (json['totalAmount'] as num).toInt()
+          : int.tryParse(json['totalAmount']?.toString() ?? '0') ?? 0,
+      orderTime: text('orderTime'),
+      kioskName: text('kioskName'),
+      kioskLocation: text('kioskLocation'),
+      dispenserSlot: text('dispenserSlot'),
+      paymentMethod: text('paymentMethod'),
+      rrnTid: text('rrnTid'),
+      status: parsed,
+      completedTime: json['completedTime']?.toString(),
+      paidTime: json['paidTime']?.toString(),
+    );
+  }
 }

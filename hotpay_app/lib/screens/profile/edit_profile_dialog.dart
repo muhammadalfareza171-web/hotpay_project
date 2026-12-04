@@ -1,41 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../core/services/api_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/profile_store.dart';
+import '../../widgets/profile_avatar.dart';
 
-/// Avatar profil: foto jika ada, kalau tidak tampilkan inisial.
-class ProfileAvatar extends StatelessWidget {
-  final double radius;
-  final Uint8List? photo;
-  final String initials;
-
-  const ProfileAvatar({
-    super.key,
-    required this.radius,
-    required this.photo,
-    required this.initials,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: const Color(0xFFFFD7C8),
-      backgroundImage: photo != null ? MemoryImage(photo!) : null,
-      child: photo == null
-          ? Text(
-              initials,
-              style: TextStyle(
-                fontSize: radius * 0.7,
-                fontWeight: FontWeight.w800,
-                color: const Color(0xFF5B4A44),
-              ),
-            )
-          : null,
-    );
-  }
-}
+// Tetap diekspor agar impor lama (profile_screen.dart) tidak perlu diubah.
+export '../../widgets/profile_avatar.dart';
 
 /// Pop up "Informasi Pribadi": ubah foto, nama, email, dan nomor WhatsApp/HP.
 /// Buka dengan: EditProfileDialog.show(context);
@@ -68,6 +40,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
   late final TextEditingController _phoneController;
 
   Uint8List? _photo;
+  bool _photoRemoved = false; // pengguna menekan "Hapus Foto"
   String? _error;
 
   @override
@@ -92,6 +65,11 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
   // ---------------------------------------------------------------------------
   // Logika
   // ---------------------------------------------------------------------------
+  /// Ada foto yang bisa dihapus: foto baru yang dipilih, atau foto tersimpan di server.
+  bool get _hasPhoto =>
+      _photo != null ||
+      (!_photoRemoved && (_store.avatarUrl ?? '').isNotEmpty);
+
   bool get _emailVerified =>
       _emailController.text.trim().toLowerCase() ==
       _store.verifiedEmail.toLowerCase();
@@ -108,6 +86,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
       if (!mounted) return;
       setState(() {
         _photo = bytes;
+        _photoRemoved = false;
         _error = null;
       });
     } on MissingPluginException {
@@ -160,14 +139,17 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                     _pickPhoto(ImageSource.camera);
                   },
                 ),
-                if (_photo != null)
+                if (_hasPhoto)
                   _photoOption(
                     icon: Icons.delete_outline_rounded,
                     label: 'Hapus Foto',
                     color: AppColors.danger,
                     onTap: () {
                       Navigator.pop(sheetContext);
-                      setState(() => _photo = null);
+                      setState(() {
+                        _photo = null;
+                        _photoRemoved = true;
+                      });
                     },
                   ),
               ],
@@ -198,10 +180,12 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
     );
   }
 
-  void _save() {
+  bool _saving = false;
+
+  Future<void> _save() async {
+    if (_saving) return;
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
-    final phone = _phoneController.text.trim();
 
     if (name.length < 3) {
       setState(() => _error = 'Nama lengkap minimal 3 karakter');
@@ -211,28 +195,41 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
       setState(() => _error = 'Format email tidak valid');
       return;
     }
-    final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    if (phone != _store.phone && (digits.length < 9 || digits.length > 15)) {
-      setState(() => _error = 'Nomor WhatsApp / HP tidak valid');
+
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    // Simpan ke database lewat backend (foto hanya diunggah bila diganti/dihapus).
+    final Uint8List? newPhoto = _photo != _store.photo ? _photo : null;
+    final res = await ApiService.updateUserProfile(
+      name: name,
+      email: email,
+      photo: newPhoto,
+      removePhoto: _photoRemoved && newPhoto == null,
+    );
+    if (!mounted) return;
+
+    if (!res.ok) {
+      setState(() {
+        _saving = false;
+        _error = res.message;
+      });
       return;
     }
 
-    final messenger = ScaffoldMessenger.of(context);
+    final fresh = await ApiService.getUserProfile();
+    if (fresh != null) _store.load(fresh);
+    // Tampilkan foto yang baru dipilih langsung dari memori (tanpa menunggu unduh ulang dari server).
+    if (newPhoto != null) _store.setLocalPhoto(newPhoto);
 
-    // BACKEND: kirim perubahan profil (dan foto) ke server di sini.
-    _store.update(
-      name: name,
-      email: email,
-      phone: phone,
-      photo: _photo,
-    );
-
-    Navigator.pop(context);
+    navigator.pop();
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Profil berhasil diperbarui')),
-      );
+      ..showSnackBar(const SnackBar(content: Text('Profil berhasil diperbarui')));
   }
 
   // ---------------------------------------------------------------------------
@@ -322,6 +319,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                     _field(
                       icon: Icons.phone_android_rounded,
                       controller: _phoneController,
+                      readOnly: true, // identitas terverifikasi OTP, tidak diubah dari sini
                       keyboardType: TextInputType.phone,
                       hint: '+62 812-xxxx-xxxx',
                       formatters: [
@@ -402,15 +400,24 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                         child: InkWell(
                           borderRadius: BorderRadius.circular(23),
                           onTap: _save,
-                          child: const Center(
-                            child: Text(
-                              'Simpan Perubahan',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
+                          child: Center(
+                            child: _saving
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Simpan Perubahan',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                           ),
                         ),
                       ),
@@ -490,6 +497,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
               ProfileAvatar(
                 radius: 27,
                 photo: _photo,
+                photoUrl: _photoRemoved ? null : _store.avatarUrl,
                 initials: ProfileStore.initialsOf(displayName),
               ),
               Positioned(
@@ -499,7 +507,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
                   width: 20,
                   height: 20,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981),
+                    color: AppColors.success,
                     shape: BoxShape.circle,
                     border: Border.all(color: _panel, width: 2),
                   ),
@@ -573,7 +581,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
   Widget _emailBadge() {
     final bool verified = _emailVerified;
     final Color bg =
-        verified ? const Color(0xFFD1FAE5) : const Color(0xFFFEF3C7);
+        verified ? const Color(0xFFD1FAE5) : AppColors.warningLight;
     final Color fg =
         verified ? const Color(0xFF047857) : const Color(0xFFB45309);
 
@@ -614,6 +622,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
     TextInputType keyboardType = TextInputType.text,
     TextCapitalization textCapitalization = TextCapitalization.none,
     List<TextInputFormatter>? formatters,
+    bool readOnly = false,
   }) {
     return Container(
       height: 48,
@@ -628,6 +637,7 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
           const SizedBox(width: 12),
           Expanded(
             child: TextField(
+          readOnly: readOnly,
               controller: controller,
               keyboardType: keyboardType,
               textCapitalization: textCapitalization,
