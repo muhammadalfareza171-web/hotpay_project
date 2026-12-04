@@ -125,14 +125,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   children: [
                     const AuthHeading(
-                      icon: Icons.local_fire_department_rounded,
-                      dark: 'Sajian\nHangat,',
+                      dark: 'Sajian Hangat,',
                       accent: 'Siap 3 Menit!',
                       subtitle:
                           'Nikmati hidangan langsung\ndari vending machine pintar terdekat.',
                     ),
-                    const SizedBox(height: 14),
-                    const AuthFeatureChips(),
                     const SizedBox(height: 20),
                     AuthCard(
                       child: Column(
@@ -150,7 +147,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    const GoogleLoginSection(),
+                    const GoogleLoginSection(label: 'ATAU MASUK DENGAN'),
                     const SizedBox(height: 14),
                     _buildGuestButton(),
                   ],
@@ -234,42 +231,30 @@ class _LoginScreenState extends State<LoginScreen> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFD9DDF5), width: 1.2),
+        color: const Color(0xFFEEF0FA),
+        borderRadius: BorderRadius.circular(AuthStyle.fieldRadius + 6),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(AuthStyle.fieldRadius + 6),
           onTap: _goAsGuest,
           child: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.shopping_bag_outlined, size: 20, color: AppColors.primary),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Pesan Cepat sebagai Tamu',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Tanpa daftar. Riwayat transaksi tidak tersimpan.',
-                        style: TextStyle(fontSize: 11, color: AuthStyle.muted),
-                      ),
-                    ],
+                Icon(Icons.shopping_bag_outlined,
+                    size: 16, color: AppColors.textPrimary),
+                SizedBox(width: 8),
+                Text(
+                  'Pesan Cepat sebagai Tamu',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, color: AuthStyle.muted),
               ],
             ),
           ),

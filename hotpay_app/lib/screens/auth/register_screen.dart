@@ -3,9 +3,9 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../widgets/auth_widgets.dart';
+import '../../widgets/google_auth_button.dart';
 import '../../core/services/api_service.dart';
 import '../../core/services/google_auth_service.dart';
-import '../../core/services/google_web_button.dart';
 import '../../core/utils/auth_flow.dart';
 import 'login_screen.dart';
 
@@ -190,7 +190,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 child: Column(
                   children: [
                     const AuthHeading(
-                      icon: Icons.person_add_alt_1_rounded,
                       dark: 'Daftar Akun untuk',
                       accent: 'Akses Lengkap',
                       subtitle:
@@ -199,7 +198,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: 20),
                     _buildFormCard(),
                     const SizedBox(height: 24),
-                    const AuthOrDivider('ATAU DAFTAR LEBIH CEPAT'),
+                    const AuthOrDivider('ATAU DAFTAR LEBIH CEPAT DENGAN'),
                     const SizedBox(height: 14),
                     _buildGoogleButton(),
                   ],
@@ -401,76 +400,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Widget _buildGoogleButton() {
-    if (kIsWeb) {
-      return Center(
-        child: SizedBox(width: 280, height: 44, child: renderGoogleWebButton(signUp: true)),
-      );
-    }
-    return Container(
-      width: double.infinity,
-      height: 50,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: _googleSignIn,
-          child: Center(
-            child: _googleLoading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  )
-                : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ShaderMask(
-                  shaderCallback: (bounds) => const SweepGradient(
-                    colors: [
-                      Color(0xFF4285F4),
-                      Color(0xFF34A853),
-                      Color(0xFFFBBC05),
-                      Color(0xFFEA4335),
-                      Color(0xFF4285F4),
-                    ],
-                    stops: [0.0, 0.3, 0.5, 0.75, 1.0],
-                  ).createShader(bounds),
-                  blendMode: BlendMode.srcIn,
-                  child: const Text(
-                    'G',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      height: 1.0,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                const Text(
-                  'Daftar dengan Google',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF2B2B3A),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return GoogleAuthButton(
+      signUp: true,
+      loading: _googleLoading,
+      onTap: _googleSignIn,
     );
   }
 }

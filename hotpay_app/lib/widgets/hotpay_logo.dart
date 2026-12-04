@@ -8,7 +8,7 @@ import '../core/theme/app_colors.dart';
 /// 2) Pastikan folder assets terdaftar di pubspec.yaml (lihat catatan).
 class HotPayLogo extends StatelessWidget {
   /// Lokasi gambar logo Anda.
-  static const String logoAsset = 'assets/images/logo_hotpay_full.png';
+  static const String logoAsset = 'assets/images/logo_hotpay.png';
 
   final bool showSubtitle;
   final double iconSize;

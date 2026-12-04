@@ -5,11 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../core/services/api_service.dart';
 import '../core/services/google_auth_service.dart';
-import '../core/services/google_web_button.dart';
 import '../core/utils/auth_flow.dart';
 import 'auth_widgets.dart';
+import 'google_auth_button.dart';
 
-/// Label "ATAU ..." + tombol Google, lengkap dengan alur login ke backend.
+/// Label "ATAU MASUK DENGAN" + tombol Google, lengkap dengan alur login ke backend.
 /// Dipakai di layar Masuk. Akun Google tidak punya kata sandi/nomor HP,
 /// jadi hanya bisa masuk lewat tombol ini.
 class GoogleLoginSection extends StatefulWidget {
@@ -18,7 +18,7 @@ class GoogleLoginSection extends StatefulWidget {
   /// true = teks tombol "Daftar dengan Google" (layar Daftar); false = "Login dengan Google".
   final bool signUp;
 
-  const GoogleLoginSection({super.key, this.label = 'ATAU', this.signUp = false});
+  const GoogleLoginSection({super.key, this.label = 'ATAU MASUK DENGAN', this.signUp = false});
 
   @override
   State<GoogleLoginSection> createState() => _GoogleLoginSectionState();
@@ -90,77 +90,10 @@ class _GoogleLoginSectionState extends State<GoogleLoginSection> {
   }
 
   Widget _button() {
-    if (kIsWeb) {
-      return Center(
-        child: SizedBox(width: 280, height: 44, child: renderGoogleWebButton(signUp: widget.signUp)),
-      );
-    }
-    return Container(
-      width: double.infinity,
-      height: 50,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: const Color(0xFFE3E6F7)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(25),
-          onTap: _signIn,
-          child: Center(
-            child: _loading
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2.5),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ShaderMask(
-                        shaderCallback: (bounds) => const SweepGradient(
-                          colors: [
-                            Color(0xFF4285F4),
-                            Color(0xFF34A853),
-                            Color(0xFFFBBC05),
-                            Color(0xFFEA4335),
-                            Color(0xFF4285F4),
-                          ],
-                          stops: [0.0, 0.3, 0.5, 0.75, 1.0],
-                        ).createShader(bounds),
-                        blendMode: BlendMode.srcIn,
-                        child: const Text(
-                          'G',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            height: 1.0,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        widget.signUp ? 'Daftar dengan Google' : 'Login dengan Google',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF2B2B3A),
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
-      ),
+    return GoogleAuthButton(
+      signUp: widget.signUp,
+      loading: _loading,
+      onTap: _signIn,
     );
   }
 }

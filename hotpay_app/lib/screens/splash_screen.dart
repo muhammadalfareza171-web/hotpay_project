@@ -193,7 +193,7 @@ class _SplashScreenState extends State<SplashScreen> {
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w800,
-            color: AppColors.primary,
+            color: AppColors.textPrimary,
             letterSpacing: -0.4,
             height: 1.25,
           ),
@@ -231,8 +231,8 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             const SizedBox(width: 10),
             _buildFeatureCard(
-              icon: Icons.verified_user_rounded,
-              iconBgColor: const Color(0xFFD9F5EF),
+              icon: Icons.clean_hands_rounded,
+              iconBgColor: const Color(0xFFE3EEFF),
               iconColor: const Color(0xFF0D9488),
               title: '100% Higienis',
               subtitle: 'Zero Contact\nTech',
@@ -326,8 +326,8 @@ class _SplashScreenState extends State<SplashScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.explore_outlined,
-                  size: 16,
+                  Icons.manage_search_rounded,
+                  size: 18,
                   color: Color(0xFF374151),
                 ),
                 SizedBox(width: 6),
