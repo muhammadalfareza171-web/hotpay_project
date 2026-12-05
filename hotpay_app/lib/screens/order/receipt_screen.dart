@@ -224,8 +224,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                         children: [
                           Row(
                             children: [
-                              const Text(
-                                'Transaksi Berhasil',
+                              Text(
+                                d.isSimulation ? 'Simulasi Berhasil' : 'Transaksi Berhasil',
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
@@ -239,8 +239,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                                   color: AppColors.kioskBannerBorder,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: const Text(
-                                  'LUNAS',
+                                child: Text(
+                                  d.isSimulation ? 'SANDBOX' : 'LUNAS',
                                   style: TextStyle(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.w800,
@@ -252,7 +252,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Sistem telah mengkonfirmasi pembayaran Anda via ${d.method}',
+                            d.isSimulation
+                                ? 'Pembayaran uji coba - ${d.modeNote}.'
+                                : 'Sistem telah mengkonfirmasi pembayaran Anda via ${d.method}',
                             style: const TextStyle(fontSize: 11, color: Color(0xFF065F46)),
                           ),
                         ],
@@ -432,9 +434,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           ),
           const SizedBox(height: 16),
 
-          const Text(
-            'TOTAL PEMBAYARAN BERHASIL',
-            style: TextStyle(
+          Text(
+            d.isSimulation ? 'TOTAL PEMBAYARAN SIMULASI' : 'TOTAL PEMBAYARAN BERHASIL',
+            style: const TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
               color: Colors.black,
@@ -450,17 +452,25 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: AppColors.infoLight,
+              color: d.isSimulation ? const Color(0xFFFFF7E6) : AppColors.infoLight,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.verified_user_rounded, size: 12, color: AppColors.info),
-                SizedBox(width: 4),
+                Icon(
+                  d.isSimulation ? Icons.science_outlined : Icons.verified_user_rounded,
+                  size: 12,
+                  color: d.isSimulation ? const Color(0xFFB45309) : AppColors.info,
+                ),
+                const SizedBox(width: 4),
                 Text(
-                  'Server Resmi Bank Indonesia (QRIS)',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.info),
+                  d.isSimulation ? 'STRUK SIMULASI - ${d.modeNote}' : 'Server Resmi Bank Indonesia (QRIS)',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: d.isSimulation ? const Color(0xFFB45309) : AppColors.info,
+                  ),
                 ),
               ],
             ),

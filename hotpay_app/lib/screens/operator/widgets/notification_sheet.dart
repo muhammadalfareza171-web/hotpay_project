@@ -1,13 +1,23 @@
 import 'package:flutter/material.dart';
 import '../../../core/services/api_service.dart';
-import '../../../widgets/app_image.dart';
-import 'quick_restock_sheet.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/alert_snooze.dart';
+import '../../../core/utils/food_images.dart';
+import '../../../widgets/app_image.dart';
+import 'operator_chrome.dart';
+import 'quick_restock_sheet.dart';
 
 /// Notifikasi operasional (KF10): stok menipis / habis yang TERSIMPAN di server, termasuk yang
 /// tertunda selama operator belum masuk akun. Menyentuh notifikasi = ditandai sudah dibaca.
 class NotificationSheet extends StatefulWidget {
-  const NotificationSheet({super.key});
+  /// Info kios untuk baris "Kios #VM001 • lokasi" (opsional).
+  final String kioskId;
+  final String kioskLocation;
+
+  /// Suhu mesin (untuk kotak "Pemanas Aktif" di sheet restok), opsional.
+  final num? temperature;
+
+  const NotificationSheet({super.key, this.kioskId = '', this.kioskLocation = '', this.temperature});
 
   @override
   State<NotificationSheet> createState() => _NotificationSheetState();
@@ -16,7 +26,6 @@ class NotificationSheet extends StatefulWidget {
 class _NotificationSheetState extends State<NotificationSheet> {
   List<Map<String, dynamic>>? _items;
   bool _loading = true;
-  bool _markingAll = false;
 
   @override
   void initState() {
@@ -31,10 +40,7 @@ class _NotificationSheetState extends State<NotificationSheet> {
     setState(() {
       _items = data == null
           ? null
-          : ((data['notifications'] as List?) ?? const [])
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList();
+          : ((data['notifications'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
       _loading = false;
     });
   }
@@ -59,182 +65,235 @@ class _NotificationSheetState extends State<NotificationSheet> {
     }
   }
 
-  Future<void> _markAll() async {
-    if (_markingAll) return;
-    setState(() => _markingAll = true);
-    final res = await ApiService.markAllOperatorNotificationsRead();
-    if (!mounted) return;
-    setState(() {
-      _markingAll = false;
-      if (res.ok) {
-        for (final n in _items ?? const <Map<String, dynamic>>[]) {
-          n['is_read'] = true;
-          n['is_pending'] = false;
-        }
-      }
-    });
-  }
-
-  String _ago(String? iso) {
-    final t = DateTime.tryParse(iso ?? '')?.toLocal();
-    if (t == null) return '';
+  String _ago(DateTime t) {
     final d = DateTime.now().difference(t);
     if (d.inMinutes < 1) return 'baru saja';
     if (d.inMinutes < 60) return '${d.inMinutes} menit lalu';
     if (d.inHours < 24) return '${d.inHours} jam lalu';
-    if (d.inDays < 7) return '${d.inDays} hari lalu';
-    return '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
+    return '${d.inDays} hari lalu';
+  }
+
+  /// "11:28 WIB (2 menit lalu)" dari notifikasi terbaru.
+  String? _detectedText(List<Map<String, dynamic>> list) {
+    DateTime? newest;
+    for (final n in list) {
+      final t = DateTime.tryParse(n['created_at']?.toString() ?? '');
+      if (t != null && (newest == null || t.isAfter(newest))) newest = t;
+    }
+    if (newest == null) return null;
+    final wib = newest.toUtc().add(const Duration(hours: 7));
+    final hh = wib.hour.toString().padLeft(2, '0');
+    final mm = wib.minute.toString().padLeft(2, '0');
+    return '$hh:$mm WIB (${_ago(newest)})';
+  }
+
+  void _openRestock(List<Map<String, dynamic>> unread) {
+    final rootContext = Navigator.of(context).context;
+    // Satu entri per slot (notifikasi lama & baru untuk slot yang sama tidak dobel).
+    final bySlot = <int, Map<String, dynamic>>{};
+    for (final n in unread) {
+      final id = _int(n['slot_id']);
+      if (id > 0) bySlot[id] = n;
+    }
+    Navigator.pop(context);
+    showModalBottomSheet(
+      context: rootContext,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => QuickRestockSheet(
+        slots: bySlot.values.toList(),
+        kioskId: widget.kioskId,
+        temperature: widget.temperature,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final items = _items ?? const <Map<String, dynamic>>[];
     final unread = _unread;
-    final maxHeight = MediaQuery.of(context).size.height * 0.9;
+    final mq = MediaQuery.of(context);
+    final topMargin = mq.padding.top + 72; // app bar tetap terlihat di belakang sheet
+    final slotCount = unread.map((n) => _int(n['slot_id'])).toSet().length;
+    final anyHabis = unread.any((n) => n['is_out_of_stock'] == true);
+    final detected = _detectedText(unread.isNotEmpty ? unread : items);
 
     return Container(
-      margin: const EdgeInsets.only(top: 60),
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      padding: const EdgeInsets.all(24),
+      margin: EdgeInsets.only(top: topMargin),
+      constraints: BoxConstraints(maxHeight: mq.size.height - topMargin),
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Kepala sheet (latar lavender)
+          Container(
+            width: double.infinity,
+            color: const Color(0xFFF0F1FF),
+            padding: const EdgeInsets.fromLTRB(20, 10, 16, 12),
+            child: Column(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(color: const Color(0xFFFFEBEE), borderRadius: BorderRadius.circular(20)),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.circle, color: Colors.red, size: 8),
-                      SizedBox(width: 6),
-                      Text('NOTIFIKASI OPERASIONAL', style: TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(color: AppColors.surfaceSecondary, shape: BoxShape.circle),
-                    child: const Icon(Icons.close, size: 16, color: Colors.black87),
-                  ),
-                  onPressed: () => Navigator.pop(context),
+                Container(width: 40, height: 4, decoration: BoxDecoration(color: const Color(0xFFD3DAF7), borderRadius: BorderRadius.circular(2))),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(color: const Color(0xFFFFD9DC), borderRadius: BorderRadius.circular(20)),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.circle, color: Color(0xFFC62828), size: 8),
+                          SizedBox(width: 6),
+                          Text('PERINGATAN INVENTARIS KIOS',
+                              style: TextStyle(color: Color(0xFFB71C1C), fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.2)),
+                        ],
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => Navigator.pop(context),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: const BoxDecoration(color: Color(0xFFDCE3FA), shape: BoxShape.circle),
+                        child: const Icon(Icons.close_rounded, size: 18, color: OpColors.navy),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _loading || _items == null
-                        ? 'Notifikasi'
-                        : (unread.isEmpty ? 'Tidak Ada yang Baru' : 'Stok Perlu Perhatian'),
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C)),
-                  ),
-                ),
-                if (unread.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: const Color(0xFFFFEBEE), borderRadius: BorderRadius.circular(8)),
-                    child: Text('${unread.length} Belum Dibaca', style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.bold)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            if (_loading)
-              const Padding(padding: EdgeInsets.symmetric(vertical: 32), child: Center(child: CircularProgressIndicator()))
-            else if (_items == null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Center(
-                  child: Column(
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
                     children: [
-                      const Text('Notifikasi tidak dapat dimuat.', style: TextStyle(color: Colors.black54)),
-                      const SizedBox(height: 8),
-                      OutlinedButton(onPressed: _load, child: const Text('Coba Lagi')),
+                      Text(
+                        _loading || _items == null ? 'Notifikasi' : (unread.isEmpty ? 'Tidak Ada yang Baru' : (anyHabis ? 'Stok Kritis!' : 'Stok Menipis!')),
+                        style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+                      ),
+                      if (unread.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(color: const Color(0xFFFFD9DC), borderRadius: BorderRadius.circular(10)),
+                          child: Text('${slotCount == 0 ? unread.length : slotCount} Slot Bermasalah',
+                              style: const TextStyle(color: Color(0xFFB71C1C), fontSize: 12, fontWeight: FontWeight.w800)),
+                        ),
                     ],
                   ),
-                ),
-              )
-            else if (items.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: Text('Belum ada notifikasi. Semua stok di atas ambang batas.', style: TextStyle(color: Colors.black54))),
-              )
-            else
-              ...items.map((n) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _buildItem(n))),
-            const SizedBox(height: 12),
-            if (unread.isNotEmpty) ...[
-              Container(
-                width: double.infinity,
-                height: 54,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFFFF7A00), AppColors.primary]),
-                  borderRadius: BorderRadius.circular(28),
-                  boxShadow: [BoxShadow(color: const Color(0xFFFF6B00).withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 6))],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(28),
-                    onTap: () {
-                      final rootContext = Navigator.of(context).context;
-                      // Satu entri per slot (notifikasi lama & baru untuk slot yang sama tidak dobel).
-                      final bySlot = <int, Map<String, dynamic>>{};
-                      for (final n in unread) {
-                        final id = _int(n['slot_id']);
-                        if (id > 0) bySlot[id] = n;
-                      }
-                      Navigator.pop(context);
-                      showModalBottomSheet(
-                        context: rootContext,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (_) => QuickRestockSheet(slots: bySlot.values.toList()),
-                      );
-                    },
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                  if (widget.kioskId.isNotEmpty || widget.kioskLocation.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      [if (widget.kioskId.isNotEmpty) 'Kios ${widget.kioskId}', if (widget.kioskLocation.isNotEmpty) widget.kioskLocation].join(' • '),
+                      style: const TextStyle(fontSize: 13, color: OpColors.brownText),
+                    ),
+                  ],
+                  if (detected != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
                       children: [
-                        Text('Restok Cepat', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                        SizedBox(width: 8),
-                        Icon(Icons.arrow_forward, color: Colors.white, size: 20),
+                        const Icon(Icons.schedule_rounded, size: 15, color: OpColors.brownText),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text('Terdeteksi: $detected',
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: OpColors.brownText)),
+                        ),
                       ],
                     ),
-                  ),
-                ),
+                  ],
+                  const SizedBox(height: 16),
+                  if (_loading)
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 32), child: Center(child: CircularProgressIndicator()))
+                  else if (_items == null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
+                        child: Column(
+                          children: [
+                            const Text('Notifikasi tidak dapat dimuat.', style: TextStyle(color: Colors.black54)),
+                            const SizedBox(height: 8),
+                            OutlinedButton(onPressed: _load, child: const Text('Coba Lagi')),
+                          ],
+                        ),
+                      ),
+                    )
+                  else if (items.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(child: Text('Belum ada notifikasi. Semua stok di atas ambang batas.', style: TextStyle(color: Colors.black54))),
+                    )
+                  else
+                    ...items.map((n) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _buildItem(n))),
+                  if (unread.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF97316),
+                        borderRadius: BorderRadius.circular(30),
+                        boxShadow: [BoxShadow(color: const Color(0xFFF97316).withValues(alpha: 0.32), blurRadius: 14, offset: const Offset(0, 6))],
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(30),
+                          onTap: () => _openRestock(unread),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text('Restok Cepat', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+                              SizedBox(width: 8),
+                              Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 20),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Material(
+                      color: const Color(0xFFE3E7FF),
+                      borderRadius: BorderRadius.circular(30),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(30),
+                        onTap: () {
+                          AlertSnooze.snooze();
+                          final messenger = ScaffoldMessenger.of(context);
+                          Navigator.pop(context);
+                          messenger.showSnackBar(const SnackBar(content: Text('Peringatan di dashboard ditunda 15 menit.')));
+                        },
+                        child: const SizedBox(
+                          height: 50,
+                          width: double.infinity,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.alarm_rounded, size: 18, color: OpColors.brownText),
+                              SizedBox(width: 8),
+                              Text('Tunda 15 Menit', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: OpColors.brownText)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton.icon(
-                  onPressed: _markingAll ? null : _markAll,
-                  icon: _markingAll
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.done_all_rounded, size: 18),
-                  label: const Text('Tandai Semua Sudah Dibaca', style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ),
-            ],
-            const SizedBox(height: 24),
-          ],
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -245,42 +304,57 @@ class _NotificationSheetState extends State<NotificationSheet> {
     final max = _int(n['capacity']) == 0 ? 1 : _int(n['capacity']);
     final isHabis = n['is_out_of_stock'] == true;
     final progress = (current / max).clamp(0.0, 1.0).toDouble();
-    final accent = isHabis ? const Color(0xFFD32F2F) : const Color(0xFFFF6B00);
+    final name = n['product_name']?.toString() ?? '-';
+    final photo = FoodImages.resolve(name, n['image_url']?.toString() ?? '');
+    final threshold = n['threshold'] ?? n['alert_threshold'] ?? n['low_stock_threshold'];
+    final temp = n['temperature'];
 
     return Opacity(
-      opacity: isRead ? 0.62 : 1,
+      opacity: isRead ? 0.6 : 1,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         onTap: () => _markRead(n),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: isRead ? const Color(0xFFF7F7F9) : const Color(0xFFFFF9F5),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: (isRead ? Colors.grey : accent).withValues(alpha: 0.18)),
+            color: isHabis ? const Color(0xFFFFF3F0) : const Color(0xFFFFF6EF),
+            borderRadius: BorderRadius.circular(22),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Stack(
-                    alignment: Alignment.center,
                     children: [
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: AppImage(assetPath: n['image_url']?.toString() ?? '', width: 56, height: 56, placeholderLabel: n['product_name']?.toString()),
+                        borderRadius: BorderRadius.circular(14),
+                        child: AppImage(assetPath: photo, width: 62, height: 62, fit: BoxFit.cover, placeholderLabel: name),
                       ),
                       if (isHabis)
                         Container(
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(12)),
-                          child: const Icon(Icons.block, color: Colors.white),
+                          width: 62,
+                          height: 62,
+                          decoration: BoxDecoration(color: const Color(0xFFE57373).withValues(alpha: 0.55), borderRadius: BorderRadius.circular(14)),
+                          child: const Icon(Icons.block_rounded, color: Colors.white, size: 26),
+                        ),
+                      if (!isHabis && temp is num)
+                        Positioned(
+                          left: 0,
+                          top: 4,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFF97316),
+                              borderRadius: BorderRadius.only(topRight: Radius.circular(6), bottomRight: Radius.circular(6)),
+                            ),
+                            child: Text('${temp.round()}°C', style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800)),
+                          ),
                         ),
                     ],
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,48 +362,70 @@ class _NotificationSheetState extends State<NotificationSheet> {
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(color: const Color(0xFF2C3E50), borderRadius: BorderRadius.circular(6)),
-                              child: Text('SLOT ${n['slot_code'] ?? '-'}', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(10)),
-                              child: Text(isHabis ? 'HABIS' : 'MENIPIS', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                              decoration: BoxDecoration(color: const Color(0xFF273244), borderRadius: BorderRadius.circular(5)),
+                              child: Text('SLOT ${n['slot_code'] ?? '-'}',
+                                  style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 0.3)),
                             ),
                             const Spacer(),
-                            if (!isRead)
-                              const Text('BARU', style: TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.w900)),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: isHabis ? const Color(0xFFC62828) : const Color(0xFFF97316),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(isHabis ? 'HABIS ($current / $max)' : 'SISA $current PORSI',
+                                  style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w800)),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Text(n['title']?.toString() ?? '-', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1E1E2C))),
+                        Text(name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+                        if (!isHabis && threshold != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text('Ambang alarm: ≤ ${_int(threshold)} Porsi',
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFC2410C))),
+                          ),
+                        if (!isRead)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 2),
+                            child: Text('BARU', style: TextStyle(color: Color(0xFFC62828), fontSize: 9.5, fontWeight: FontWeight.w900)),
+                          ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(n['message']?.toString() ?? '', style: const TextStyle(color: Colors.black87, fontSize: 12, height: 1.4)),
-              const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  backgroundColor: const Color(0xFFFFE0B2),
-                  valueColor: AlwaysStoppedAnimation(accent),
-                  minHeight: 7,
+              if (!isHabis) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Sisa Kapasitas Baki', style: TextStyle(fontSize: 11.5, color: OpColors.brownText)),
+                          Text('${(progress * 100).round()}% ($current/$max)',
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFFC2410C))),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(5),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 8,
+                          backgroundColor: OpColors.lavenderDeep,
+                          valueColor: const AlwaysStoppedAnimation(Color(0xFFF97316)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Stok saat ini $current/$max', style: const TextStyle(color: Colors.black54, fontSize: 11)),
-                  Text(_ago(n['created_at']?.toString()), style: const TextStyle(color: Colors.black45, fontSize: 11)),
-                ],
-              ),
+              ],
             ],
           ),
         ),

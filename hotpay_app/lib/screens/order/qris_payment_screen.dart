@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -36,7 +35,8 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
   String? _error;
   String? _qrCodeUrl;
   String? _qrString;
-  bool _isSimulated = false;
+  bool _isSimulated = false; // true hanya untuk QR mock (tanpa kunci Midtrans)
+  String _environment = 'mock'; // mock | sandbox | production
 
   String get _orderCode => OrderSession.orderLabel;
 
@@ -86,6 +86,7 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
       _qrCodeUrl = payment['qr_code_url']?.toString();
       _qrString = payment['qr_string']?.toString();
       _isSimulated = payment['is_simulated'] == true;
+      _environment = payment['environment']?.toString() ?? 'production';
       _secondsRemaining =
           (payment['expires_in_seconds'] is num) ? (payment['expires_in_seconds'] as num).toInt() : 900;
     });
@@ -143,7 +144,7 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
     }
   }
 
-  /// Hanya muncul bila server memakai QR simulasi (tanpa kunci Midtrans) di mode pengembangan.
+  /// Hanya muncul untuk QR mock (tanpa kunci Midtrans). Sandbox dibayar lewat Midtrans Simulator.
   Future<void> _simulate() async {
     final r = await ApiService.simulatePayment(OrderSession.orderCode);
     if (!mounted) return;
@@ -472,8 +473,24 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                 const SizedBox(height: 14),
               ],
 
-              // Hanya build debug: simulator sandbox Midtrans meminta URL gambar QR (bukan QR string).
-              if (kDebugMode && _error == null && !_creating && (_qrCodeUrl ?? '').isNotEmpty) ...[
+              // Sandbox: pembayaran dilunasi oleh Midtrans (bukan aplikasi), supaya status selalu sama.
+              if (_environment == 'sandbox' && _error == null && !_creating && (_qrCodeUrl ?? '').isNotEmpty) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7E6),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFFDE0A8)),
+                  ),
+                  child: const Text(
+                    'MODE SANDBOX (bukan uang nyata). Salin URL QR, tempel di QRIS Simulator Midtrans '
+                    '(simulator.sandbox.midtrans.com/v2/qris/index), lalu klik Pay. Aplikasi akan otomatis '
+                    'mendeteksi pembayaran dari Midtrans.',
+                    style: TextStyle(fontSize: 11.5, height: 1.4, color: Color(0xFF92400E), fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 CustomButton(
                   type: ButtonType.outline,
                   text: 'SALIN URL QR (SIMULATOR MIDTRANS)',

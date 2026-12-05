@@ -64,7 +64,7 @@ class RevenueReport
             $values[] = (int) round($rows->filter(fn ($r) => $r['at']->isSameDay($day))->sum('amount'));
         }
 
-        return self::pack('7 Hari Terakhir', $labels, $values, '/hari', end($values));
+        return self::pack('7 Hari Terakhir', $labels, $values, '/hari', end($values), 'daily');
     }
 
     private static function weekly(Collection $rows, CarbonImmutable $now): array
@@ -83,7 +83,7 @@ class RevenueReport
 
         $currentIdx = min($weeks - 1, intdiv($now->day - 1, 7));
 
-        return self::pack('Bulan ' . self::MONTHS_LONG[$now->month - 1] . ' ' . $now->year, $labels, $values, '/mgg', $values[$currentIdx] ?? 0);
+        return self::pack('Bulan ' . self::MONTHS_LONG[$now->month - 1] . ' ' . $now->year, $labels, $values, '/mgg', $values[$currentIdx] ?? 0, 'weekly', $currentIdx);
     }
 
     private static function monthly(Collection $rows, CarbonImmutable $now): array
@@ -96,10 +96,10 @@ class RevenueReport
             $values[] = (int) round($rows->filter(fn ($r) => $r['at']->isSameMonth($m))->sum('amount'));
         }
 
-        return self::pack('6 Bulan Terakhir', $labels, $values, '/bln', end($values));
+        return self::pack('6 Bulan Terakhir', $labels, $values, '/bln', end($values), 'monthly');
     }
 
-    private static function pack(string $title, array $labels, array $values, string $unit, int $current): array
+    private static function pack(string $title, array $labels, array $values, string $unit, int $current, string $period, ?int $currentIndex = null): array
     {
         $max = max($values) ?: 0;
         $peakIdx = $max > 0 ? array_search($max, $values, true) : null;
@@ -112,6 +112,8 @@ class RevenueReport
             'unit' => $unit,
             'peak' => $peakIdx === null ? null : ['label' => $labels[$peakIdx], 'value' => $max],
             'current' => $current,
+            'current_index' => $currentIndex ?? max(0, count($values) - 1), // batang periode berjalan
+            'target' => (int) config("operator.revenue_targets.{$period}", 0),
         ];
     }
 

@@ -120,7 +120,7 @@ Future<Uint8List> buildReceiptPdf(ReceiptData d) async {
             // Total
             pw.Center(
               child: pw.Text(
-                'TOTAL PEMBAYARAN BERHASIL',
+                d.isSimulation ? 'TOTAL PEMBAYARAN SIMULASI' : 'TOTAL PEMBAYARAN BERHASIL',
                 style: pw.TextStyle(
                   fontSize: 8.5,
                   color: _muted,
@@ -144,7 +144,9 @@ Future<Uint8List> buildReceiptPdf(ReceiptData d) async {
                   borderRadius: pw.BorderRadius.circular(10),
                 ),
                 child: pw.Text(
-                  'LUNAS via ${_safe(d.method)}',
+                  d.isSimulation
+                      ? 'STRUK SIMULASI - ${_safe(d.modeNote)}'
+                      : 'LUNAS via ${_safe(d.method)}',
                   style: pw.TextStyle(fontSize: 8.5, color: _green, fontWeight: pw.FontWeight.bold),
                 ),
               ),

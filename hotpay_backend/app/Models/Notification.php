@@ -23,12 +23,16 @@ class Notification extends Model
         'is_read',
         'created_at',
         'read_at',
+        'resolved_at',
+        'snoozed_until',
     ];
 
     protected $casts = [
         'is_read' => 'boolean',
         'created_at' => 'datetime',
         'read_at' => 'datetime',
+        'resolved_at' => 'datetime',
+        'snoozed_until' => 'datetime',
     ];
 
     public function user()

@@ -53,6 +53,12 @@ class OrderModel {
   final String? completedTime;
   final String? paidTime;
 
+  /// mock | sandbox | production. Struk resmi hanya untuk production.
+  final String paymentEnvironment;
+
+  /// true bila pembayaran BUKAN uang nyata (mock / sandbox).
+  final bool isSimulation;
+
   const OrderModel({
     required this.orderId,
     required this.orderCode,
@@ -67,6 +73,8 @@ class OrderModel {
     this.status = OrderStatus.completed,
     this.completedTime,
     this.paidTime,
+    this.paymentEnvironment = 'production',
+    this.isSimulation = false,
   });
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
@@ -111,6 +119,8 @@ class OrderModel {
       status: parsed,
       completedTime: json['completedTime']?.toString(),
       paidTime: json['paidTime']?.toString(),
+      paymentEnvironment: json['paymentEnvironment']?.toString() ?? 'production',
+      isSimulation: json['isSimulation'] == true,
     );
   }
 }

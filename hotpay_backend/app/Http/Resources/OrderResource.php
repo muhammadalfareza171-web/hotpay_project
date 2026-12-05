@@ -45,6 +45,9 @@ class OrderResource extends JsonResource
             'dispenserSlot' => $slotCode ? "Slot {$slotCode}" : null,
             'paymentMethod' => $this->payment?->payment_method,
             'rrnTid' => $this->payment?->gateway_reference,
+            // mock | sandbox | production. Struk resmi hanya untuk production.
+            'paymentEnvironment' => $this->payment?->environment ?? 'production',
+            'isSimulation' => ($this->payment?->environment ?? 'production') !== 'production',
             'status' => $flutterStatus,
             'rawStatus' => $this->status,
             'items' => $this->items->map(fn ($item) => [

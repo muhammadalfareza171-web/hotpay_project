@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/services/api_service.dart';
+import '../../core/theme/operator_theme.dart';
 import '../../widgets/app_image.dart';
 import 'dashboard_screen.dart';
+import 'widgets/operator_chrome.dart';
 import 'revenue_screen.dart'; 
-import 'widgets/notification_sheet.dart';
+import 'widgets/critical_stock_sheet.dart';
 import 'profile_operator_screen.dart';
 import 'widgets/quick_restock_sheet.dart'; 
 import 'add_food_screen.dart'; 
@@ -40,6 +42,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 
   int _i(dynamic v) => v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? 0;
+
+  /// "#VM001" untuk label di sheet restok (dari data mesin di database).
+  String get _kioskId {
+    final code = (_inv?['machine'] is Map ? (_inv!['machine'] as Map)['code'] : null)?.toString() ?? '';
+    if (code.isEmpty) return '';
+    return code.startsWith('#') ? code : '#$code';
+  }
   Map<String, dynamic> get _stats => _inv?['stats'] is Map ? Map<String, dynamic>.from(_inv!['stats'] as Map) : <String, dynamic>{};
   List<Map<String, dynamic>> get _catalog => _inv?['catalog'] is List
       ? (_inv!['catalog'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
@@ -78,7 +87,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    return OperatorTheme(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: AppColors.header,
         statusBarIconBrightness: Brightness.dark,
@@ -122,7 +132,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       ),
                       IconButton(
                         icon: const Icon(Icons.notifications_outlined, color: Color(0xFFD84315), size: 28),
-                        onPressed: () => showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent, builder: (c) => const NotificationSheet()),
+                        onPressed: () => CriticalStockSheet.show(context, onChanged: _load),
                       ),
                       InkWell(
                         onTap: () => Navigator.push(context, PageRouteBuilder(pageBuilder: (c, a1, a2) => const ProfileOperatorScreen(), transitionsBuilder: (c, anim, a2, child) => SlideTransition(position: anim.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeInOut))), child: child))),
@@ -185,7 +195,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                               children: [
                                 const Text('Katalog Aktif', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
                                 const SizedBox(width: 8),
-                                Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: const Color(0xFFE8EEFE), borderRadius: BorderRadius.circular(12)), child: const Text('6 Menu', style: TextStyle(color: Color(0xFF1E293B), fontSize: 10, fontWeight: FontWeight.bold)))
+                                Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), decoration: BoxDecoration(color: const Color(0xFFE8EEFE), borderRadius: BorderRadius.circular(12)), child: Text('${_catalog.length} Menu', style: TextStyle(color: Color(0xFF1E293B), fontSize: 10, fontWeight: FontWeight.bold)))
                               ],
                             ),
                           ],
@@ -226,12 +236,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
           // ==========================================
           // 3. BOTTOM NAVIGATION
           // ==========================================
-          bottomNavigationBar: BottomNavigationBar(
-            currentIndex: 1, 
-            selectedItemColor: const Color(0xFFD84315),
-            unselectedItemColor: Colors.black54,
-            selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-            unselectedLabelStyle: const TextStyle(fontSize: 11),
+          bottomNavigationBar: OperatorBottomNav(
+            currentIndex: 1,
             onTap: (index) {
               if (index == 0) {
                 Navigator.pushReplacement(context, PageRouteBuilder(pageBuilder: (c, a1, a2) => const DashboardScreen(), transitionDuration: Duration.zero, reverseTransitionDuration: Duration.zero));
@@ -239,13 +245,9 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 Navigator.pushReplacement(context, PageRouteBuilder(pageBuilder: (c, a1, a2) => const RevenueScreen(), transitionDuration: Duration.zero, reverseTransitionDuration: Duration.zero));
               }
             },
-            items: const [
-              BottomNavigationBarItem(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
-              BottomNavigationBarItem(icon: Icon(Icons.inventory_2), label: 'Stok'), 
-              BottomNavigationBarItem(icon: Icon(Icons.show_chart), label: 'Pendapatan'),
-            ],
           ),
         ),
+      ),
       );
     }
 
@@ -353,7 +355,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 child: ElevatedButton.icon(
                   onPressed: () {
                     // Membuka Bottom Sheet Restok Cepat
-                    showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent, builder: (c) => QuickRestockSheet(slots: [raw], onRestocked: _load));
+                    showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent, builder: (c) => OperatorTheme(child: QuickRestockSheet(slots: [raw], kioskId: _kioskId, onRestocked: _load)));
                   },
                   icon: Icon(isHabis ? Icons.inventory_2_outlined : (isRestockCepat ? Icons.bolt : Icons.dashboard_customize_outlined), size: 16, color: isHabis ? Colors.white : (isRestockCepat ? Colors.white : const Color(0xFF1E1E2C))),
                   label: Text(isHabis ? 'Isi Ulang' : (isRestockCepat ? 'Restock Cepat' : 'Restok'), style: TextStyle(color: isHabis ? Colors.white : (isRestockCepat ? Colors.white : const Color(0xFF1E1E2C)), fontSize: 12, fontWeight: FontWeight.bold)),

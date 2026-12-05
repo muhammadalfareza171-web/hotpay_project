@@ -1,0 +1,179 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../widgets/hotpay_logo.dart';
+import '../profile_operator_screen.dart';
+
+/// Warna khusus tampilan operator (sesuai desain).
+class OpColors {
+  OpColors._();
+  static const brown = Color(0xFF8A4B14);
+  static const brownText = Color(0xFF5D4E46);
+  static const navy = Color(0xFF1E293B);
+  static const ink = Color(0xFF1E2022);
+  static const lavender = Color(0xFFF1F2FD);
+  static const lavenderDeep = Color(0xFFE3E7FB);
+  static const peach = Color(0xFFFFE3D6);
+  static const orange = Color(0xFFFF6A13);
+  static const mint = Color(0xFFB8F5DC);
+  static const mintText = Color(0xFF047857);
+}
+
+/// App bar operator: panah kembali (bila bisa), logo HotPay + "DASHBOARD OPERATOR",
+/// lonceng dengan titik oranye saat ada notifikasi belum dibaca, dan avatar profil.
+class OperatorAppBar extends StatelessWidget implements PreferredSizeWidget {
+  final bool hasUnread;
+  final VoidCallback? onBell;
+
+  const OperatorAppBar({super.key, this.hasUnread = false, this.onBell});
+
+  @override
+  Size get preferredSize => const Size.fromHeight(60);
+
+  @override
+  Widget build(BuildContext context) {
+    final canPop = Navigator.canPop(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: AppColors.header,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+      ),
+      child: Container(
+        color: AppColors.header,
+        child: SafeArea(
+          bottom: false,
+          child: SizedBox(
+            height: 60,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  if (canPop) ...[
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back_rounded, size: 24, color: AppColors.textPrimary),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      onPressed: () => Navigator.maybePop(context),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  const Expanded(
+                    child: HotPayLogo(
+                      iconSize: 24,
+                      fontSize: 18,
+                      showSubtitle: true,
+                      subtitle: 'DASHBOARD OPERATOR',
+                      subtitleColor: Color(0xFF6B5344),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: onBell,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Icon(Icons.notifications_none_rounded, size: 26, color: Color(0xFF3B2F2A)),
+                          if (hasUnread)
+                            Positioned(
+                              right: 1,
+                              top: 0,
+                              child: Container(
+                                width: 9,
+                                height: 9,
+                                decoration: BoxDecoration(
+                                  color: OpColors.orange,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 1.2),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    onTap: () => Navigator.push(
+                      context,
+                      PageRouteBuilder(
+                        pageBuilder: (context, animation, secondaryAnimation) => const ProfileOperatorScreen(),
+                        transitionsBuilder: (context, animation, secondaryAnimation, child) => SlideTransition(
+                          position: animation.drive(
+                            Tween(begin: const Offset(1, 0), end: Offset.zero).chain(CurveTween(curve: Curves.easeInOut)),
+                          ),
+                          child: child,
+                        ),
+                      ),
+                    ),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: const BoxDecoration(color: OpColors.brown, shape: BoxShape.circle),
+                      child: const Icon(Icons.person_outline_rounded, color: Colors.white, size: 20),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom nav operator: Dashboard | Stok | Pendapatan.
+/// Dipakai di semua layar operator supaya bentuknya sama; [onTap] diisi tiap layar.
+class OperatorBottomNav extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  const OperatorBottomNav({super.key, required this.currentIndex, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, -3))],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              _item(0, Icons.dashboard_outlined, 'Dashboard'),
+              _item(1, Icons.inventory_2_outlined, 'Stok'),
+              _item(2, Icons.trending_up_rounded, 'Pendapatan'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _item(int index, IconData icon, String label) {
+    final active = index == currentIndex;
+    final color = active ? OpColors.brown : OpColors.brownText;
+    return Expanded(
+      child: InkWell(
+        onTap: () => onTap(index),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 24, color: color),
+              const SizedBox(height: 3),
+              Text(label, style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w800 : FontWeight.w700, color: color)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

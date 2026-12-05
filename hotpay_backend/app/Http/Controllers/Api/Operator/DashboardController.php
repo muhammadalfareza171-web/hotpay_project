@@ -27,8 +27,13 @@ class DashboardController extends Controller
         $machine = Machine::orderBy('machine_id')->first();
         $slots = MachineSlot::query()->when($machine, fn ($q) => $q->where('machine_id', $machine->machine_id));
 
-        $topSeller = RevenueReport::topProducts(1)->first();
+        $soldToday = $this->soldToday($machine?->machine_id);
+        $topToday = collect($soldToday)->first(fn ($r) => $r['sold'] > 0); // sudah terurut terlaris
         $online = $machine?->isOnline() ?? false;
+
+        $avgSlotTemp = (int) round((float) (clone $slots)->avg('temperature'));
+        $tempC = $machine?->temperature_c ?? ($avgSlotTemp ?: null);
+        $networkMs = $machine?->network_ms;
 
         return ApiResponse::success([
             'machine' => $machine ? [
@@ -40,8 +45,11 @@ class DashboardController extends Controller
                 'location' => $machine->location,
                 'last_seen_at' => $machine->last_seen_at?->toIso8601String(),
                 'target_temperature' => (int) round((float) (clone $slots)->avg('temperature')),
-                'temperature_c' => $machine->temperature_c,
-                'network_ms' => $machine->network_ms,
+                'temperature_c' => $tempC,
+                'temperature_status' => $this->temperatureStatus($tempC),
+                'network_ms' => $networkMs,
+                'network_status' => $this->networkStatus($online, $networkMs),
+                'seconds_since_seen' => $machine->last_seen_at ? (int) $machine->last_seen_at->diffInSeconds(now(), true) : null,
             ] : null,
             'summary' => [
                 'revenue_today' => RevenueReport::summary()['today'],
@@ -49,10 +57,12 @@ class DashboardController extends Controller
                 'paid_transactions' => Transaction::whereDate('paid_at', today())->whereIn('status', RevenueReport::PAID_STATUSES)->count(),
                 'stock_remaining' => (int) (clone $slots)->sum('stock_qty'),
                 'stock_total' => (int) (clone $slots)->sum('max_capacity'),
-                'top_seller' => $topSeller?->product_name,
+                'top_seller' => $topToday['product_name'] ?? null,
+                'top_seller_sold' => (int) ($topToday['sold'] ?? 0),
+                'low_stock_count' => (int) (clone $slots)->where('is_active', true)->whereNotNull('product_id')->whereColumn('stock_qty', '<=', 'low_stock_threshold')->count(),
             ],
             'unread_notifications_count' => $this->notifications->unreadCountFor($request->user()),
-            'sold_today' => $this->soldToday($machine?->machine_id),
+            'sold_today' => $soldToday,
             'trends' => RevenueReport::trends(),
         ]);
     }
@@ -82,10 +92,41 @@ class DashboardController extends Controller
                 'revenue' => (int) round((float) ($sales[$slot->slot_id]->revenue ?? 0)),
                 'stock_qty' => (int) $slot->stock_qty,
                 'capacity' => (int) $slot->max_capacity,
+                'temperature' => $slot->temperature !== null ? (int) $slot->temperature : null,
+                'low_stock_threshold' => (int) $slot->low_stock_threshold,
+                'slot_id' => $slot->slot_id,
+                'product_id' => $slot->product_id,
                 'is_low' => (int) $slot->stock_qty <= (int) $slot->low_stock_threshold,
+                'is_out_of_stock' => (int) $slot->stock_qty === 0,
             ])
             ->sortByDesc('sold')
             ->values()
             ->all();
+    }
+
+    private function temperatureStatus(?int $c): string
+    {
+        if ($c === null) {
+            return '-';
+        }
+
+        return match (true) {
+            $c >= (int) config('operator.temperature_hot_min_c', 60) => 'Panas',
+            $c <= (int) config('operator.temperature_cold_max_c', 30) => 'Dingin',
+            default => 'Hangat',
+        };
+    }
+
+    private function networkStatus(bool $online, ?int $ms): string
+    {
+        if (! $online) {
+            return 'Terputus';
+        }
+
+        if ($ms === null) {
+            return 'Terhubung';
+        }
+
+        return $ms >= (int) config('operator.network_slow_ms', 300) ? 'Lambat' : 'Stabil';
     }
 }

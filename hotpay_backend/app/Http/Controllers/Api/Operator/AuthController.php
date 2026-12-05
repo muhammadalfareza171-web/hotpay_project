@@ -78,6 +78,7 @@ class AuthController extends Controller
             'email' => $user->email,
             'phone' => $user->phone,
             'role' => 'Operator',
+            'partner_name' => config('operator.partner_name'),
             'status' => $user->is_active ? 'ON DUTY' : 'OFF DUTY',
             'avatar_url' => 'assets/images/operator.jpg',
             'unread_notifications_count' => $this->notifications->unreadCountFor($user),

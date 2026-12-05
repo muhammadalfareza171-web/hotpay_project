@@ -37,6 +37,10 @@ class ReceiptData {
   final String portion; // '' bila tidak diketahui
   final String temperature;
 
+  /// true bila pembayaran mock / sandbox (bukan uang nyata) -> struk ditandai SIMULASI.
+  final bool isSimulation;
+  final String environment; // mock | sandbox | production
+
   const ReceiptData({
     required this.orderLabel,
     required this.orderCode,
@@ -51,7 +55,16 @@ class ReceiptData {
     required this.total,
     this.portion = '',
     this.temperature = '85°C',
+    this.isSimulation = false,
+    this.environment = 'production',
   });
+
+  /// Judul struk: resmi hanya untuk production.
+  String get titleLabel => isSimulation ? 'STRUK SIMULASI' : 'E-Struk HotPay';
+
+  /// Keterangan mode, mis. "Mode Sandbox (bukan uang nyata)".
+  String get modeNote =>
+      environment == 'mock' ? 'Mode Simulasi Lokal (bukan uang nyata)' : 'Mode Sandbox (bukan uang nyata)';
 
   int get totalPortions => lines.fold(0, (sum, l) => sum + l.quantity);
 
@@ -69,7 +82,7 @@ class ReceiptData {
         .map((l) => '- ${l.name} x${l.quantity} = ${CurrencyFormatter.format(l.total)}')
         .join('\n');
     final where = location == '-' ? kiosk : '$kiosk, $location';
-    return '${b('E-Struk HotPay')} $orderLabel\n'
+    return '${b(isSimulation ? 'STRUK SIMULASI - $modeNote' : 'E-Struk HotPay')} $orderLabel\n'
         '$time\n'
         '$where${slot == '-' ? '' : ' (Dispenser $slot)'}\n'
         '\n'
@@ -138,6 +151,8 @@ class ReceiptData {
       total: o.totalAmount > 0 ? o.totalAmount : sum,
       portion: (portion.isEmpty || portion == '-') ? '' : portion,
       temperature: (temp.isEmpty || temp == '-') ? '85°C' : temp,
+      isSimulation: o.isSimulation,
+      environment: o.paymentEnvironment,
     );
   }
 

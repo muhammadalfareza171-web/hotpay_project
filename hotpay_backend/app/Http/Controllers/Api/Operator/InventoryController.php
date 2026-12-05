@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Operator;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PublicUrl;
+use App\Models\Machine;
 use App\Models\MachineSlot;
 use App\Models\Product;
 use App\Services\Operator\StockService;
@@ -186,7 +187,14 @@ class InventoryController extends Controller
             return $r;
         })->values();
 
+        $machine = Machine::orderBy('machine_id')->first();
+
         return ApiResponse::success([
+            'machine' => $machine ? [
+                'code' => $machine->machine_code,
+                'name' => $machine->machine_name,
+                'location' => $machine->location,
+            ] : null,
             'stats' => [
                 'total_variants' => Product::where('is_active', true)->count(),
                 'total_stock' => (int) MachineSlot::sum('stock_qty'),

@@ -140,10 +140,15 @@ class CheckoutService
             throw new ApiException('Pembayaran QRIS belum dapat dibuat. Silakan coba lagi sebentar lagi.' . $reason, 502);
         }
 
+        // Kunci "dunia" pembayaran saat QR dibuat. QR palsu (mock, termasuk fallback) selalu 'mock'.
+        $environment = ($charge['is_mock'] ?? false) ? 'mock' : $this->midtrans->environment();
+
         Payment::where('transaction_id', $trx->transaction_id)->update([
             'gateway_reference' => $charge['transaction_id'] ?? $orderCode,
             'qris_payload' => $charge['qr_string'] ?? null,
+            'environment' => $environment,
         ]);
+        $charge['environment'] = $environment;
 
         AuditLog::record(
             action: 'TRANSACTION_CREATED',

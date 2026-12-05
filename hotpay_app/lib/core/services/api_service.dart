@@ -476,6 +476,17 @@ class ApiService {
     return r.ok ? r.dataMap : null;
   }
 
+  /// Data pop-up "Stok Kritis!": {count, machine, detected_at, detected_at_label, slots}.
+  /// null = gagal memuat.
+  static Future<Map<String, dynamic>?> getOperatorCritical() async {
+    final r = await _send('GET', '/operator/notifications/critical');
+    return r.ok ? r.dataMap : null;
+  }
+
+  /// Tombol "Tunda 15 Menit": sembunyikan peringatan stok untuk sementara.
+  static Future<ApiResult> snoozeOperatorNotifications({int minutes = 15}) =>
+      _send('POST', '/operator/notifications/snooze', body: {'minutes': minutes});
+
   static Future<ApiResult> markOperatorNotificationRead(int id) =>
       _send('POST', '/operator/notifications/$id/read');
 

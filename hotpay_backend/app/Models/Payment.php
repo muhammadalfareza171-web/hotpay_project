@@ -18,6 +18,7 @@ class Payment extends Model
         'gateway_name',
         'gateway_reference',
         'payment_method',
+        'environment',
         'qris_payload',
         'amount',
         'status',

@@ -28,6 +28,8 @@ Route::middleware(['auth:sanctum', 'role:operator'])->group(function () {
 
         Route::get('/alerts', [InventoryController::class, 'alerts']);
         Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::get('/notifications/critical', [NotificationController::class, 'critical']);
+        Route::post('/notifications/snooze', [NotificationController::class, 'snooze']);
         Route::post('/notifications/{notificationId}/read', [NotificationController::class, 'markRead'])->whereNumber('notificationId');
         Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
 

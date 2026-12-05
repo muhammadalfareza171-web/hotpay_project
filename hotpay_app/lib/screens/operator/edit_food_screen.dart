@@ -4,8 +4,9 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/services/api_service.dart';
 import '../../widgets/app_image.dart';
 import 'dashboard_screen.dart';
+import 'widgets/operator_chrome.dart';
 import 'revenue_screen.dart';
-import 'widgets/notification_sheet.dart';
+import 'widgets/critical_stock_sheet.dart';
 import 'profile_operator_screen.dart';
 import '../../core/theme/app_colors.dart';
 
@@ -147,7 +148,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                       ),
                       IconButton(
                         icon: const Icon(Icons.notifications_outlined, color: Color(0xFFD84315), size: 28),
-                        onPressed: () => showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent, builder: (c) => const NotificationSheet()),
+                        onPressed: () => CriticalStockSheet.show(context),
                       ),
                       InkWell(
                         onTap: () => Navigator.push(context, PageRouteBuilder(pageBuilder: (c, a1, a2) => const ProfileOperatorScreen(), transitionsBuilder: (c, anim, a2, child) => SlideTransition(position: anim.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeInOut))), child: child))),
@@ -448,12 +449,8 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
           // ==========================================
           // 3. Bottom Navigation Bar Terintegrasi
           // ==========================================
-          bottomNavigationBar: BottomNavigationBar(
-            currentIndex: 1, 
-            selectedItemColor: const Color(0xFFD84315),
-            unselectedItemColor: Colors.black54,
-            selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-            unselectedLabelStyle: const TextStyle(fontSize: 11),
+          bottomNavigationBar: OperatorBottomNav(
+            currentIndex: 1,
             onTap: (index) {
               if (index == 0) {
                 Navigator.pushAndRemoveUntil(context, PageRouteBuilder(pageBuilder: (c, a1, a2) => const DashboardScreen(), transitionDuration: Duration.zero), (route) => false);
@@ -463,11 +460,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                 Navigator.pushAndRemoveUntil(context, PageRouteBuilder(pageBuilder: (c, a1, a2) => const RevenueScreen(), transitionDuration: Duration.zero), (route) => false);
               }
             },
-            items: const [
-              BottomNavigationBarItem(icon: Icon(Icons.dashboard_outlined), label: 'Dashboard'),
-              BottomNavigationBarItem(icon: Icon(Icons.inventory_2), label: 'Stok'), 
-              BottomNavigationBarItem(icon: Icon(Icons.show_chart), label: 'Pendapatan'),
-            ],
           ),
         ),
       );

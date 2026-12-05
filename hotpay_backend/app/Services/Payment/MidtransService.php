@@ -37,6 +37,21 @@ class MidtransService
         return $this->isProduction;
     }
 
+    /**
+     * "Dunia" pembayaran saat ini:
+     *  - mock       : tanpa kunci Midtrans (QR palsu, dilunasi tombol simulasi lokal)
+     *  - sandbox    : kunci SB-... (QR asli Midtrans, uang tidak nyata, dilunasi lewat Midtrans Simulator)
+     *  - production : kunci production (uang nyata)
+     */
+    public function environment(): string
+    {
+        if (! $this->hasValidCredentials()) {
+            return 'mock';
+        }
+
+        return $this->isProduction ? 'production' : 'sandbox';
+    }
+
     /** Fallback ke QR simulasi hanya bila diizinkan eksplisit dan bukan production. */
     protected function mockFallbackAllowed(): bool
     {

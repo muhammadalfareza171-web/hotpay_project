@@ -107,7 +107,9 @@ class OrderController extends Controller
                 'qr_code_url' => $charge['qr_code_url'] ?? null,
                 'expires_at' => $trx->expired_at->toIso8601String(),
                 'expires_in_seconds' => CheckoutService::PAYMENT_WINDOW_MINUTES * 60,
-                'is_simulated' => (bool) ($charge['is_mock'] ?? false) || (bool) config('midtrans.allow_simulation'),
+                'environment' => $charge['environment'] ?? 'mock',
+                // Tombol simulasi lokal hanya untuk QR mock. Sandbox dibayar lewat Midtrans Simulator.
+                'is_simulated' => ($charge['environment'] ?? 'mock') === 'mock',
             ],
         ];
 

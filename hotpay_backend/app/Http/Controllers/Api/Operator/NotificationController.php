@@ -55,6 +55,8 @@ class NotificationController extends Controller
                 'is_pending' => ! (bool) $n->is_read,
                 'created_at' => $n->created_at?->toIso8601String(),
                 'read_at' => $n->read_at?->toIso8601String(),
+                'snoozed_until' => $n->snoozed_until?->toIso8601String(),
+                'is_snoozed' => (bool) ($n->snoozed_until && $n->snoozed_until->isFuture()),
                 'machine_id' => $n->machine_id,
                 'machine_code' => $n->machine?->machine_code,
                 'location' => $n->machine?->location,
@@ -62,6 +64,7 @@ class NotificationController extends Controller
                 'slot_code' => $n->slot?->slot_code,
                 'stock_qty' => $n->slot ? (int) $n->slot->stock_qty : null,
                 'capacity' => $n->slot ? (int) $n->slot->max_capacity : null,
+                'temperature' => $n->slot?->temperature !== null ? (int) $n->slot->temperature : null,
                 'low_stock_threshold' => $n->slot ? (int) $n->slot->low_stock_threshold : null,
                 'product_id' => $n->slot?->product_id,
                 'product_name' => $n->slot?->product?->product_name,
@@ -75,6 +78,37 @@ class NotificationController extends Controller
                 'last_page' => $page->lastPage(),
             ],
         ], 'Daftar notifikasi operasional.');
+    }
+
+    /** Data pop-up "Stok Kritis!": slot bermasalah yang belum dibaca dan tidak sedang ditunda. */
+    public function critical(Request $request): JsonResponse
+    {
+        return ApiResponse::success(
+            $this->notifications->criticalFor($request->user()),
+            'Ringkasan stok kritis.'
+        );
+    }
+
+    /** Tombol "Tunda 15 Menit": sembunyikan peringatan dari badge & pop-up untuk sementara. */
+    public function snooze(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'minutes' => 'nullable|integer|min:1|max:' . (int) config('operator.snooze_max_minutes', 240),
+        ]);
+
+        if (! $this->notifications->supportsSnooze()) {
+            return ApiResponse::error('Fitur tunda belum aktif di server. Jalankan: php artisan migrate', 503);
+        }
+
+        $minutes = (int) ($data['minutes'] ?? config('operator.snooze_minutes', 15));
+        $count = $this->notifications->snooze($request->user(), $minutes);
+
+        return ApiResponse::success([
+            'snoozed_count' => $count,
+            'minutes' => $minutes,
+            'snoozed_until' => now()->addMinutes($minutes)->toIso8601String(),
+            'unread_count' => $this->notifications->unreadCountFor($request->user()),
+        ], "Peringatan ditunda {$minutes} menit.");
     }
 
     public function markRead(Request $request, int $notificationId): JsonResponse

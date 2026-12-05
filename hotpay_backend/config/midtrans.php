@@ -31,8 +31,8 @@ return [
     'merchant_id' => env('MIDTRANS_MERCHANT_ID', ''),
     'is_production' => $isProduction,
 
-    // Endpoint simulasi pembayaran: TIDAK PERNAH aktif bila memakai kunci production
-    // (kalau aktif, siapa pun bisa menandai pesanan "lunas" tanpa membayar).
+    // DEPRECATED: tidak lagi dipakai. Pelunasan lokal hanya untuk QR mock (payments.environment = 'mock');
+    // QR sandbox dilunasi lewat Midtrans Simulator. Dibiarkan agar .env lama tidak error.
     'allow_simulation' => ! $isProduction && (bool) env('PAYMENT_ALLOW_SIMULATION', false),
 
     // Bila true (hanya non-production), kegagalan charge Midtrans diganti QR palsu.

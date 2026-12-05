@@ -156,10 +156,118 @@ class NotificationService
         return $created;
     }
 
+    /** Belum dibaca DAN tidak sedang ditunda (dipakai untuk badge lonceng). */
     public function unreadCountFor(User $operator): int
     {
-        return Notification::where(fn ($q) => $q->where('user_id', $operator->user_id)->orWhereNull('user_id'))
-            ->where('is_read', false)
-            ->count();
+        return $this->activeUnreadQuery($operator)->count();
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Builder<Notification> */
+    public function activeUnreadQuery(User $operator)
+    {
+        $query = Notification::where(fn ($q) => $q->where('user_id', $operator->user_id)->orWhereNull('user_id'))
+            ->where('is_read', false);
+
+        // Aman bila migration snoozed_until belum dijalankan: login & dashboard tetap berfungsi.
+        if ($this->supportsSnooze()) {
+            $query->where(fn ($q) => $q->whereNull('snoozed_until')->orWhere('snoozed_until', '<=', now()));
+        }
+
+        return $query;
+    }
+
+    /** Kolom `snoozed_until` tersedia (migration sudah dijalankan). */
+    public function supportsSnooze(): bool
+    {
+        static $supported = null;
+
+        return $supported ??= \Illuminate\Support\Facades\Schema::hasColumn('notifications', 'snoozed_until');
+    }
+
+    /** Tunda semua peringatan yang belum dibaca. @return int jumlah notifikasi yang ditunda */
+    public function snooze(User $operator, int $minutes): int
+    {
+        if (! $this->supportsSnooze()) {
+            return 0;
+        }
+
+        $max = (int) config('operator.snooze_max_minutes', 240);
+        $minutes = max(1, min($minutes, $max));
+
+        return $this->activeUnreadQuery($operator)->update(['snoozed_until' => now()->addMinutes($minutes)]);
+    }
+
+    /**
+     * Ringkasan "Stok Kritis!" untuk pop-up operator. Daftar slot DIHITUNG LANGSUNG dari stok saat ini
+     * (aktif, berisi menu, stok <= ambang), sama seperti banner dashboard, sehingga pop-up selalu cocok
+     * dengan kondisi mesin walau notifikasinya sudah dibaca. Penundaan hanya memengaruhi pop-up otomatis
+     * & badge lonceng (`is_snoozed`). Yang paling kritis (habis) di atas.
+     *
+     * @return array{count: int, is_snoozed: bool, machine: ?array, detected_at: ?string, detected_at_label: ?string, slots: array<int, array>}
+     */
+    public function criticalFor(User $operator): array
+    {
+        $this->reconcileFor($operator);
+
+        $rows = MachineSlot::with(['product', 'machine'])
+            ->where('is_active', true)
+            ->whereNotNull('product_id')
+            ->whereColumn('stock_qty', '<=', 'low_stock_threshold')
+            ->get()
+            ->filter(fn (MachineSlot $s) => $s->product !== null);
+
+        $notifications = Notification::where(fn ($q) => $q->where('user_id', $operator->user_id)->orWhereNull('user_id'))
+            ->whereIn('slot_id', $rows->pluck('slot_id'))
+            ->orderByDesc('created_at')
+            ->get()
+            ->groupBy('slot_id');
+
+        $slots = $rows->map(function (MachineSlot $slot) use ($notifications) {
+            $qty = (int) $slot->stock_qty;
+            $capacity = max(1, (int) $slot->max_capacity);
+            $n = $notifications->get($slot->slot_id)?->first();
+
+            return [
+                'notification_id' => $n?->notification_id,
+                'slot_id' => $slot->slot_id,
+                'slot_code' => $slot->slot_code,
+                'product_id' => $slot->product_id,
+                'product_name' => $slot->product->product_name,
+                'image_url' => \App\Http\Resources\PublicUrl::make($slot->product->image_url),
+                'stock_qty' => $qty,
+                'capacity' => (int) $slot->max_capacity,
+                'low_stock_threshold' => (int) $slot->low_stock_threshold,
+                'percent' => (int) round($qty / $capacity * 100),
+                'temperature' => $slot->temperature !== null ? (int) $slot->temperature : null,
+                'is_out_of_stock' => $qty === 0,
+                'created_at' => ($n?->created_at ?? $slot->updated_at)?->toIso8601String(),
+            ];
+        })->values()->all();
+
+        usort($slots, fn ($a, $b) => [$a['stock_qty'], $a['slot_code']] <=> [$b['stock_qty'], $b['slot_code']]);
+
+        $times = array_filter(array_column($slots, 'created_at'));
+        $latestIso = $times ? max($times) : null;
+        $detectedAt = $latestIso ? \Carbon\Carbon::parse($latestIso)->timezone('Asia/Jakarta') : null;
+        $machine = $rows->first()?->machine;
+
+        $isSnoozed = $this->supportsSnooze()
+            && Notification::where(fn ($q) => $q->where('user_id', $operator->user_id)->orWhereNull('user_id'))
+                ->where('is_read', false)
+                ->where('snoozed_until', '>', now())
+                ->exists();
+
+        return [
+            'count' => count($slots),
+            'is_snoozed' => $isSnoozed,
+            'machine' => $machine ? [
+                'code' => $machine->machine_code,
+                'name' => $machine->machine_name,
+                'location' => $machine->location,
+            ] : null,
+            'detected_at' => $latestIso,
+            'detected_at_label' => $detectedAt ? $detectedAt->format('H:i') . ' WIB' : null,
+            'slots' => $slots,
+        ];
     }
 }

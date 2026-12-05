@@ -16,9 +16,9 @@ class PaymentSimulationController extends Controller
     }
 
     /**
-     * Simulasi pembayaran untuk pengembangan lokal.
-     * Hanya aktif di luar production DAN (QR simulasi tanpa kunci Midtrans ATAU PAYMENT_ALLOW_SIMULATION=true),
-     * serta hanya untuk pemilik pesanan.
+     * Pelunasan lokal HANYA untuk QR mock (tanpa kunci Midtrans).
+     * QR sandbox / production sudah nyata di Midtrans, jadi hanya Midtrans (webhook / checkStatus)
+     * yang boleh melunasinya. Dengan begitu status di aplikasi dan di dashboard Midtrans selalu sama.
      */
     public function simulatePaymentSuccess(Request $request, string $orderCode): JsonResponse
     {
@@ -43,9 +43,14 @@ class PaymentSimulationController extends Controller
             }
         }
 
-        $isMockPayment = PaymentSettlementService::isMockReference($transaction->payment?->gateway_reference);
-        if (! $isMockPayment && ! config('midtrans.allow_simulation')) {
-            return ApiResponse::error('Simulasi dinonaktifkan. Bayar QRIS lewat Midtrans Simulator.', 403);
+        $payment = $transaction->payment;
+        $isMockPayment = $payment?->environment === 'mock'
+            || PaymentSettlementService::isMockReference($payment?->gateway_reference);
+        if (! $isMockPayment) {
+            return ApiResponse::error(
+                'QRIS ini sudah dibuat di Midtrans. Bayar lewat Midtrans QRIS Simulator (sandbox) atau scan QR asli (production).',
+                409
+            );
         }
 
         $this->settlement->settle($transaction, 'SIM-' . date('Ymd') . '-' . substr(md5($orderCode), 0, 8));
