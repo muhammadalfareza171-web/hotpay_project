@@ -7,6 +7,7 @@ import '../../../core/theme/operator_theme.dart';
 import '../../../widgets/app_image.dart';
 import 'notification_sheet.dart';
 import 'quick_restock_sheet.dart';
+import 'operator_chrome.dart';
 
 /// Pop-up "Stok Kritis!" (peringatan inventaris kios).
 /// Data dari GET /operator/notifications/critical: slot yang habis / menipis, belum dibaca dan
@@ -77,14 +78,13 @@ class _CriticalStockSheetState extends State<CriticalStockSheet> {
   }
 
   String get _kiosLine {
-    final code = _machine['code']?.toString() ?? '';
     final parts = (_machine['location']?.toString() ?? '')
         .split(',')
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .take(2)
         .toList();
-    return 'Kios #$code${parts.isEmpty ? '' : ' • ${parts.join(', ')}'}';
+    return 'Kios ${_kioskId.isEmpty ? '' : _kioskId}${parts.isEmpty ? '' : ' • ${parts.join(', ')}'}';
   }
 
   String _ago(String? iso) {
@@ -142,19 +142,9 @@ class _CriticalStockSheetState extends State<CriticalStockSheet> {
   @override
   Widget build(BuildContext context) {
     final slots = _slots;
+    final scrollable = slots.length > 3; // <= 3 slot tampil utuh, > 3 baru bisa di-scroll
 
-    return Container(
-      // Kartu melayang di antara app bar & bottom nav (seperti Figma).
-      margin: EdgeInsets.fromLTRB(14, MediaQuery.of(context).padding.top + 86, 14, 132 + MediaQuery.of(context).padding.bottom),
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 24, offset: const Offset(0, 8))],
-      ),
-      child: SingleChildScrollView(
-        child: Column(
+    final content = Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -264,15 +254,29 @@ class _CriticalStockSheetState extends State<CriticalStockSheet> {
               ),
             ],
           ],
+        );
+
+    return OpCenteredSheet(
+      child: Container(
+        // Kartu tepat di tengah layar, melayang di antara app bar & bottom nav (seperti Figma).
+        margin: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 24, offset: const Offset(0, 8))],
         ),
+        child: scrollable ? SingleChildScrollView(child: content) : content,
       ),
     );
   }
 
   Widget _errorState() => Padding(
         padding: const EdgeInsets.symmetric(vertical: 32),
-        child: Center(
+        child: SizedBox(
+          width: double.infinity,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               const Text('Peringatan stok tidak dapat dimuat.', style: TextStyle(color: Colors.black54)),
               const SizedBox(height: 8),
@@ -284,16 +288,20 @@ class _CriticalStockSheetState extends State<CriticalStockSheet> {
 
   Widget _emptyState() => Padding(
         padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Column(
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             const Icon(Icons.check_circle, color: AppColors.success, size: 48),
             const SizedBox(height: 12),
             const Text('Stok Aman', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
             const SizedBox(height: 6),
-            const Text('Tidak ada slot yang perlu perhatian saat ini.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+            const Text('Tidak ada slot yang perlu perhatian saat ini.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
             const SizedBox(height: 8),
             TextButton(onPressed: _openAllNotifications, child: const Text('Lihat semua notifikasi')),
           ],
+        ),
         ),
       );
 
@@ -332,8 +340,8 @@ class _CriticalStockSheetState extends State<CriticalStockSheet> {
                         Container(
                           width: 64,
                           height: 64,
-                          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(12)),
-                          child: const Icon(Icons.block, color: Colors.white, size: 28),
+                          decoration: BoxDecoration(color: const Color(0xFFF2C4C4).withValues(alpha: 0.88), borderRadius: BorderRadius.circular(12)),
+                          child: const Icon(Icons.do_not_disturb_alt_outlined, color: Color(0xFF8D3B3B), size: 28),
                         )
                       else if (temp != null)
                         Positioned(

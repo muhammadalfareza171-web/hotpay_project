@@ -20,7 +20,7 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  int _selectedTrend = 1; // 0 = Hari, 1 = Minggu, 2 = Bulan
+  int _selectedTrend = 0; // 0 = Hari, 1 = Minggu, 2 = Bulan (default: Hari, sesuai desain)
 
   Map<String, dynamic>? _dashData;
   Map<String, dynamic>? _operator;
@@ -117,10 +117,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final norm = vals.map((v) => maxV <= 0 ? 0.03 : (v / maxV).clamp(0.03, 1.0).toDouble()).toList();
       final peak = t['peak'];
       final target = t['target'];
+      const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
       return {
-        'title': t['title']?.toString() ?? '',
-        'avg': 'Rp${_short((t['average'] as num?) ?? 0)}${t['unit'] ?? ''}',
-        'target': target is num ? 'Rp${_short(target)}' : null,
+        'title': i == 0 ? 'Harian (Bulan ${months[DateTime.now().month - 1]})' : (t['title']?.toString() ?? ''),
+        'avg': '${_rp((t['average'] as num?) ?? 0)}${t['unit'] ?? ''}',
+        'target': (target is num && target > 0) ? _rp(target) : null,
         'labels': labels,
         'values': norm,
         'texts': vals.map((v) => _short(v)).toList(),
@@ -335,9 +336,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: _online ? const Color(0xFF6EE7B7) : const Color(0xFFFECACA), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: _online ? OpColors.mint : const Color(0xFFFECACA), borderRadius: BorderRadius.circular(8)),
                 child: Text(_online ? 'AKTIF' : 'NONAKTIF',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: _online ? const Color(0xFF065F46) : const Color(0xFF991B1B))),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: _online ? OpColors.mintText : const Color(0xFF991B1B))),
               ),
               const Spacer(),
               InkWell(
@@ -477,7 +478,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _statCard('Total Transaksi', Icons.receipt_long_outlined, const Color(0xFFDCE4FF), OpColors.navy,
             [TextSpan(text: '${_summary['total_transactions'] ?? 0}', style: big), const TextSpan(text: ' Trx', style: unit)],
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OperatorOrdersScreen())).then((_) => _load())),
-        _statCard('Stok Tersisa', Icons.inventory_2_outlined, const Color(0xFFDCE4FF), OpColors.navy, [
+        _statCard('Stok Tersisa', Icons.archive_outlined, const Color(0xFFDCE4FF), OpColors.navy, [
           TextSpan(text: '${_summary['stock_remaining'] ?? 0}', style: big),
           TextSpan(text: '/${_summary['stock_total'] ?? 0}', style: big.copyWith(fontWeight: FontWeight.w500, color: OpColors.brownText)),
           const TextSpan(text: ' Porsi', style: unit),
@@ -574,7 +575,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ElevatedButton(
             onPressed: () => _goTo(const InventoryScreen()), // redirect ke tab Stok (tengah)
             style: ElevatedButton.styleFrom(
-              backgroundColor: OpColors.brown,
+              backgroundColor: const Color(0xFF2E1708),
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
@@ -663,21 +664,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        Text(texts[i],
+                        Text((isLast || isPeak) ? texts[i] : '',
                             maxLines: 1,
                             style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: isLast ? const Color(0xFFD97706) : OpColors.navy)),
                         const SizedBox(height: 5),
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 52),
                           child: FractionallySizedBox(
-                            widthFactor: labels.length > 7 ? 0.7 : 0.85,
+                            widthFactor: labels.length > 7 ? 0.6 : 0.55,
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 450),
                               curve: Curves.easeOut,
                               height: 130 * values[i],
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(10),
-                                color: isPeak ? const Color(0xFF131B2E) : (isLast ? null : const Color(0xFFD3D9F3)),
+                                color: isPeak ? const Color(0xFF131B2E) : (isLast ? null : const Color(0xFFDDE2F8)),
                                 gradient: isLast
                                     ? const LinearGradient(colors: [Color(0xFFFB8C1D), Color(0xFFEA580C)], begin: Alignment.topCenter, end: Alignment.bottomCenter)
                                     : null,

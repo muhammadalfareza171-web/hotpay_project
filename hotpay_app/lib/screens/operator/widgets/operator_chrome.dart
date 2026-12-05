@@ -147,7 +147,7 @@ class OperatorBottomNav extends StatelessWidget {
           child: Row(
             children: [
               _item(0, Icons.dashboard_outlined, 'Dashboard'),
-              _item(1, Icons.inventory_2_outlined, 'Stok'),
+              _item(1, Icons.archive_outlined, 'Stok'),
               _item(2, Icons.trending_up_rounded, 'Pendapatan'),
             ],
           ),
@@ -171,6 +171,33 @@ class OperatorBottomNav extends StatelessWidget {
               const SizedBox(height: 3),
               Text(label, style: TextStyle(fontSize: 11.5, fontWeight: active ? FontWeight.w800 : FontWeight.w700, color: color)),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Membungkus kartu notifikasi / pop-up operator agar tepat di tengah layar
+/// (vertikal & horizontal), bukan menempel ke atas atau bawah.
+/// Mengetuk area kosong di luar kartu menutup pop-up.
+class OpCenteredSheet extends StatelessWidget {
+  final Widget child;
+  const OpCenteredSheet({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return SizedBox.expand(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.maybePop(context),
+        child: Padding(
+          // sisakan ruang untuk app bar (atas) & bottom nav (bawah) agar kartu melayang di tengah
+          padding: EdgeInsets.only(top: mq.padding.top + 72, bottom: mq.padding.bottom + 84),
+          child: Center(
+            child: GestureDetector(onTap: () {}, child: child),
           ),
         ),
       ),

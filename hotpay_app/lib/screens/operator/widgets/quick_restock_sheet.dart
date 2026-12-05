@@ -74,21 +74,25 @@ class _QuickRestockSheetState extends State<QuickRestockSheet> {
   @override
   Widget build(BuildContext context) {
     if (widget.slots.isEmpty) return const SizedBox.shrink();
-    final mq = MediaQuery.of(context);
-    final topMargin = mq.padding.top + 72;
     final name = _slot['product_name']?.toString() ?? '-';
     final photo = FoodImages.resolve(name, _slot['image_url']?.toString() ?? '');
     final habis = _current == 0;
     final temp = _temp;
     final total = (_current + _added).clamp(0, _capacity == 0 ? 100000 : _capacity);
 
-    return Container(
-      // Sheet berada di atas bottom nav dengan sudut membulat (seperti Figma).
-      margin: EdgeInsets.only(top: topMargin, bottom: 92 + mq.padding.bottom),
-      constraints: BoxConstraints(maxHeight: mq.size.height - topMargin - 92 - mq.padding.bottom),
-      padding: EdgeInsets.fromLTRB(20, 10, 20, 20 + mq.viewInsets.bottom),
+    return OpCenteredSheet(
+      child: Container(
+      // Sheet tepat di tengah layar, melayang di antara app bar & bottom nav (seperti Figma).
+      margin: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.all(Radius.circular(28))),
-      child: SingleChildScrollView(
+      // Tanpa scroll: seluruh isi selalu tampak. Di layar pendek isi mengecil otomatis (scaleDown).
+      child: LayoutBuilder(
+        builder: (context, box) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+        width: box.maxWidth,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -162,7 +166,7 @@ class _QuickRestockSheetState extends State<QuickRestockSheet> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: AppImage(assetPath: photo, width: 62, height: 62, fit: BoxFit.cover, placeholderLabel: name),
+                    child: AppImage(assetPath: photo, width: 56, height: 56, fit: BoxFit.cover, placeholderLabel: name),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -221,7 +225,7 @@ class _QuickRestockSheetState extends State<QuickRestockSheet> {
                 ],
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
             // Jumlah tambah porsi
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -236,7 +240,7 @@ class _QuickRestockSheetState extends State<QuickRestockSheet> {
             ),
             const SizedBox(height: 10),
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(color: OpColors.lavender, borderRadius: BorderRadius.circular(18)),
               child: Row(
                 children: [
@@ -244,7 +248,7 @@ class _QuickRestockSheetState extends State<QuickRestockSheet> {
                   Expanded(
                     child: Column(
                       children: [
-                        Text('$_added', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: OpColors.brown, height: 1.1)),
+                        Text('$_added', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: OpColors.brown, height: 1.1)),
                         const Text('Porsi Tambahan', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: OpColors.brownText)),
                       ],
                     ),
@@ -314,12 +318,12 @@ class _QuickRestockSheetState extends State<QuickRestockSheet> {
               const SizedBox(height: 10),
               Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w600)),
             ],
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
             Opacity(
               opacity: (_saving || _added < 1) ? 0.55 : 1,
               child: Container(
                 width: double.infinity,
-                height: 56,
+                height: 52,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(colors: [Color(0xFFF97316), Color(0xFF9A3412)]),
                   borderRadius: BorderRadius.circular(30),
@@ -341,6 +345,9 @@ class _QuickRestockSheetState extends State<QuickRestockSheet> {
             ),
           ],
         ),
+        ),
+        ),
+      ),
       ),
     );
   }
@@ -352,8 +359,8 @@ class _QuickRestockSheetState extends State<QuickRestockSheet> {
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(12),
         child: Container(
-          width: 46,
-          height: 46,
+          width: 42,
+          height: 42,
           decoration: BoxDecoration(color: filled ? OpColors.orange : Colors.white, borderRadius: BorderRadius.circular(12)),
           child: Icon(icon, color: filled ? Colors.white : OpColors.brownText, size: 22),
         ),
@@ -371,7 +378,7 @@ class _QuickRestockSheetState extends State<QuickRestockSheet> {
           onTap: enabled ? () => setState(() => _added = value) : null,
           borderRadius: BorderRadius.circular(12),
           child: Container(
-            height: 52,
+            height: 46,
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(color: selected ? const Color(0xFFFFDDCC) : OpColors.lavender, borderRadius: BorderRadius.circular(12)),
