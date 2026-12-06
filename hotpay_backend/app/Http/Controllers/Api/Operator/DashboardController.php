@@ -41,7 +41,10 @@ class DashboardController extends Controller
                 'name' => $machine->machine_name,
                 'status' => $online ? 'ONLINE' : 'OFFLINE',
                 'is_online' => $online,
-                'is_simulated' => $machine->isSimulatedOnline(),
+                // is_live: mesin asli/simulator benar-benar mengirim sinyal dalam jendela waktu.
+                // is_simulated: online HANYA karena mode simulasi (tidak ada sinyal) -> aplikasi menampilkan "Mode simulasi".
+                'is_live' => $machine->isLive(),
+                'is_simulated' => ! $machine->isLive() && $machine->isSimulatedOnline(),
                 'location' => $machine->location,
                 'last_seen_at' => $machine->last_seen_at?->toIso8601String(),
                 'target_temperature' => (int) round((float) (clone $slots)->avg('temperature')),

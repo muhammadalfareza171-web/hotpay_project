@@ -10,6 +10,7 @@ import 'operator_orders_screen.dart';
 import 'revenue_screen.dart';
 import 'widgets/critical_stock_sheet.dart';
 import 'widgets/quick_restock_sheet.dart';
+import 'widgets/sales_bar_chart.dart';
 import 'widgets/operator_chrome.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -19,7 +20,7 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProviderStateMixin {
   int _selectedTrend = 0; // 0 = Hari, 1 = Minggu, 2 = Bulan (default: Hari, sesuai desain)
 
   Map<String, dynamic>? _dashData;
@@ -28,10 +29,83 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _loading = true;
   bool _loadFailed = false;
 
+  // Tombol "perbarui status mesin" di kartu kios
+  late final AnimationController _syncCtrl;
+  bool _refreshingMachine = false;
+
   @override
   void initState() {
     super.initState();
+    _syncCtrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
     _load();
+  }
+
+  @override
+  void dispose() {
+    _syncCtrl.dispose();
+    super.dispose();
+  }
+
+  /// Muat ulang status mesin asli dari server (online/offline, suhu, ping, terakhir terhubung).
+  /// Tidak memalsukan heartbeat: hasilnya persis apa yang terakhir dilaporkan mesin.
+  Future<void> _refreshMachine() async {
+    if (_refreshingMachine) return;
+    setState(() => _refreshingMachine = true);
+    _syncCtrl.repeat();
+    final started = DateTime.now();
+
+    final dash = await ApiService.getOperatorDashboard();
+
+    // beri waktu putar minimal supaya terasa ada proses
+    final elapsed = DateTime.now().difference(started);
+    if (elapsed < const Duration(milliseconds: 800)) {
+      await Future.delayed(const Duration(milliseconds: 800) - elapsed);
+    }
+    if (!mounted) return;
+
+    _syncCtrl
+      ..stop()
+      ..reset();
+    setState(() {
+      _refreshingMachine = false;
+      if (dash != null) {
+        _dashData = dash;
+        _loadFailed = false;
+      }
+    });
+
+    if (dash == null) {
+      _showMachineSnack('Gagal memperbarui. Periksa koneksi internet Anda.', Icons.wifi_off_rounded, const Color(0xFFB91C1C));
+    } else if (_simulatedIdle) {
+      _showMachineSnack('Mode simulasi • mesin belum mengirim sinyal', Icons.science_outlined, const Color(0xFFB45309));
+    } else if (_online) {
+      final ms = _latency;
+      _showMachineSnack(ms == null ? 'Mesin online. Status diperbarui.' : 'Mesin online • jaringan ${ms.round()}ms', Icons.check_circle_rounded, const Color(0xFF047857));
+    } else {
+      _showMachineSnack('Mesin offline • terakhir terhubung ${_lastSeenText()}', Icons.error_outline_rounded, const Color(0xFFB45309));
+    }
+  }
+
+  void _showMachineSnack(String message, IconData icon, Color color) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: color,
+          duration: const Duration(seconds: 3),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          content: Row(
+            children: [
+              Icon(icon, color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(child: Text(message, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13))),
+            ],
+          ),
+        ),
+      );
   }
 
   /// Semua data dashboard berasal dari server (database), tidak ada angka tetap.
@@ -105,6 +179,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           'labels': <String>['-'],
           'values': <double>[0.0],
           'texts': <String>[''],
+          'raw': <double>[0.0],
+          'full': <String>['Rp0'],
+          'avgNum': null,
+          'targetNum': null,
           'peak': '-',
           'peakIndex': -1,
           'currentIndex': 0,
@@ -125,6 +203,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         'labels': labels,
         'values': norm,
         'texts': vals.map((v) => _short(v)).toList(),
+        'raw': vals,
+        'full': vals.map((v) => _rp(v)).toList(),
+        'avgNum': (t['average'] as num?)?.toDouble(),
+        'targetNum': (target is num && target > 0) ? target.toDouble() : null,
         'peak': peak is Map ? '${peak['label']} (Rp${_short((peak['value'] as num?) ?? 0)})' : '-',
         'peakIndex': (maxV > 0) ? vals.indexOf(maxV) : -1,
         'currentIndex': (t['current_index'] is num) ? (t['current_index'] as num).toInt().clamp(0, labels.length - 1) : labels.length - 1,
@@ -144,6 +226,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       : <Map<String, dynamic>>[];
 
   bool get _online => _machine['status']?.toString().toUpperCase() == 'ONLINE';
+
+  /// Online hanya karena mode simulasi server (mesin belum mengirim sinyal sama sekali).
+  bool get _simulatedIdle => _machine['is_simulated'] == true;
 
   /// "#VM001" (menambahkan # bila server mengirim "VM001").
   String get _kioskId {
@@ -341,14 +426,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: _online ? OpColors.mintText : const Color(0xFF991B1B))),
               ),
               const Spacer(),
-              InkWell(
-                onTap: _load,
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: const BoxDecoration(color: OpColors.lavender, shape: BoxShape.circle),
-                  child: const Icon(Icons.sync_rounded, size: 18, color: OpColors.brownText),
+              Tooltip(
+                message: 'Perbarui status mesin',
+                child: InkWell(
+                  onTap: _refreshingMachine ? null : _refreshMachine,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: _refreshingMachine ? const Color(0xFFFFE3D6) : OpColors.lavender,
+                      shape: BoxShape.circle,
+                    ),
+                    child: RotationTransition(
+                      turns: _syncCtrl,
+                      child: Icon(Icons.sync_rounded, size: 18, color: _refreshingMachine ? const Color(0xFFEA580C) : OpColors.brownText),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -392,10 +486,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SizedBox(height: 12),
           Row(
             children: [
-              const Icon(Icons.schedule_rounded, size: 14, color: OpColors.brownText),
+              Icon(_simulatedIdle ? Icons.science_outlined : Icons.schedule_rounded,
+                  size: 14, color: _simulatedIdle ? const Color(0xFFEA580C) : OpColors.brownText),
               const SizedBox(width: 5),
-              Text('Terakhir diperbarui: ${_lastSeenText()}',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: OpColors.brownText)),
+              Text(_simulatedIdle ? 'Mode simulasi • tanpa mesin fisik' : 'Terakhir diperbarui: ${_lastSeenText()}',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _simulatedIdle ? const Color(0xFFEA580C) : OpColors.brownText)),
             ],
           ),
         ],
@@ -593,7 +688,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildSalesChartSection() {
     final d = _trendData[_selectedTrend]!;
     final labels = d['labels'] as List<String>;
-    final values = d['values'] as List<double>;
     final texts = d['texts'] as List<String>;
     final peakIndex = d['peakIndex'] as int;
     final currentIndex = d['currentIndex'] as int;
@@ -649,54 +743,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          SizedBox(
-            height: 190,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 350),
-              transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
-              child: Row(
-                key: ValueKey(_selectedTrend),
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: List.generate(labels.length, (i) {
-                  final isLast = i == currentIndex; // batang periode berjalan (oranye)
-                  final isPeak = !isLast && i == peakIndex;
-                  return Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Text((isLast || isPeak) ? texts[i] : '',
-                            maxLines: 1,
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: isLast ? const Color(0xFFD97706) : OpColors.navy)),
-                        const SizedBox(height: 5),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 52),
-                          child: FractionallySizedBox(
-                            widthFactor: labels.length > 7 ? 0.6 : 0.55,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 450),
-                              curve: Curves.easeOut,
-                              height: 130 * values[i],
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                color: isPeak ? const Color(0xFF131B2E) : (isLast ? null : const Color(0xFFDDE2F8)),
-                                gradient: isLast
-                                    ? const LinearGradient(colors: [Color(0xFFFB8C1D), Color(0xFFEA580C)], begin: Alignment.topCenter, end: Alignment.bottomCenter)
-                                    : null,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(labels[i],
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: isLast ? const Color(0xFFC2410C) : OpColors.brownText)),
-                      ],
-                    ),
-                  );
-                }),
-              ),
-            ),
+          SalesBarChart(
+            key: ValueKey('trend-$_selectedTrend-${labels.length}-${(d['raw'] as List<double>).fold<double>(0, (a, b) => a + b)}'),
+            labels: labels,
+            values: d['raw'] as List<double>,
+            shortTexts: texts,
+            fullTexts: d['full'] as List<String>,
+            peakIndex: peakIndex,
+            currentIndex: currentIndex,
           ),
           const SizedBox(height: 14),
           Container(

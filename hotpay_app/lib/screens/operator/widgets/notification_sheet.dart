@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/operator_theme.dart';
 import '../../../core/utils/alert_snooze.dart';
 import '../../../core/utils/food_images.dart';
 import '../../../widgets/app_image.dart';
@@ -100,10 +101,12 @@ class _NotificationSheetState extends State<NotificationSheet> {
       context: rootContext,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => QuickRestockSheet(
-        slots: bySlot.values.toList(),
-        kioskId: widget.kioskId,
-        temperature: widget.temperature,
+      builder: (_) => OperatorTheme(
+        child: QuickRestockSheet(
+          slots: bySlot.values.toList(),
+          kioskId: widget.kioskId,
+          temperature: widget.temperature,
+        ),
       ),
     );
   }
