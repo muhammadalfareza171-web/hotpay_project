@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api\Operator;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PublicUrl;
+use App\Models\Machine;
 use App\Models\Transaction;
 use App\Services\Reports\FinancialExportService;
 use App\Services\Reports\RevenueReport;
 use App\Support\ApiResponse;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,10 +35,24 @@ class RevenueController extends Controller
                 'items' => $t->items->map(fn ($i) => ($i->product?->product_name ?? 'Menu') . ' x' . $i->quantity)->values(),
             ]);
 
+        $machine = Machine::query()->orderBy('machine_id')->first();
+        $now = CarbonImmutable::now();
+        $months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
         return ApiResponse::success([
             'summary' => RevenueReport::summary(),
             'trends' => RevenueReport::trends(),
-            'top_products' => RevenueReport::topProducts()->map(function ($p) {
+            'machine' => $machine ? [
+                'code' => $machine->machine_code,
+                'name' => $machine->machine_name,
+            ] : null,
+            // Makanan terlaris BULAN INI (sesuai desain), beserta total pendapatan bulan ini untuk persentase.
+            'top_products_period' => [
+                'label' => $months[$now->month - 1],
+                'year' => $now->year,
+                'total_revenue' => RevenueReport::monthRevenue($now),
+            ],
+            'top_products' => RevenueReport::topProducts(5, $now->startOfMonth(), $now->endOfMonth())->map(function ($p) {
                 $p->image_url = PublicUrl::make($p->image_url);
                 $p->price = (int) round($p->price);
                 $p->total_sold = (int) $p->total_sold;
@@ -70,7 +86,7 @@ class RevenueController extends Controller
         );
 
         if ($format === 'csv') {
-            $content = $exporter->toCsv($dataset['rows']);
+            $content = $exporter->toCsv($dataset);
 
             return response($content, 200, [
                 'Content-Type' => 'text/csv; charset=UTF-8',
@@ -79,7 +95,7 @@ class RevenueController extends Controller
             ]);
         }
 
-        $content = $exporter->toXlsx($dataset['rows']);
+        $content = $exporter->toXlsx($dataset);
 
         return response($content, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

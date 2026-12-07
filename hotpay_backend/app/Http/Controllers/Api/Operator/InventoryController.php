@@ -196,7 +196,8 @@ class InventoryController extends Controller
                 'location' => $machine->location,
             ] : null,
             'stats' => [
-                'total_variants' => Product::where('is_active', true)->count(),
+                // Jumlah menu unik yang ada di katalog (sama dengan daftar kartu di aplikasi).
+                'total_variants' => $catalog->pluck('product_id')->unique()->count(),
                 'total_stock' => (int) MachineSlot::sum('stock_qty'),
                 'max_stock' => (int) MachineSlot::sum('max_capacity'),
                 'almost_empty' => $catalog->where('status', 'hampir_habis')->count(),

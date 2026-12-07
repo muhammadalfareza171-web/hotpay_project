@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\Operator\AuthController;
 use App\Http\Controllers\Api\Operator\DashboardController;
 use App\Http\Controllers\Api\Operator\InventoryController;
 use App\Http\Controllers\Api\Operator\MenuController;
+use App\Http\Controllers\Api\Operator\MenuDraftController;
 use App\Http\Controllers\Api\Operator\NotificationController;
 use App\Http\Controllers\Api\Operator\OrderController;
 use App\Http\Controllers\Api\Operator\ProductStatusController;
@@ -50,6 +51,13 @@ Route::middleware(['auth:sanctum', 'role:operator'])->group(function () {
         Route::post('/product/update/{product_id}', [MenuController::class, 'update'])->whereNumber('product_id');
         Route::put('/product/update/{product_id}', [MenuController::class, 'update'])->whereNumber('product_id');
         Route::delete('/product/{product_id}', [MenuController::class, 'destroy'])->whereNumber('product_id');
+        // Draf menu baru (belum aktif, belum memakai slot)
+        Route::get('/drafts', [MenuDraftController::class, 'index']);
+        Route::post('/drafts', [MenuDraftController::class, 'store']);
+        Route::post('/drafts/{draft_id}', [MenuDraftController::class, 'update'])->whereNumber('draft_id');
+        Route::delete('/drafts/{draft_id}', [MenuDraftController::class, 'destroy'])->whereNumber('draft_id');
+        Route::post('/drafts/{draft_id}/publish', [MenuDraftController::class, 'publish'])->whereNumber('draft_id');
+
         Route::post('/product/{product_id}/toggle', [ProductStatusController::class, 'toggle'])->whereNumber('product_id');
 
         // Pemantauan pesanan + kendali manual proses mesin

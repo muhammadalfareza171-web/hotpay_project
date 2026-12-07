@@ -7,6 +7,7 @@ import 'dashboard_screen.dart';
 import 'widgets/operator_chrome.dart';
 import 'revenue_screen.dart';
 import 'widgets/critical_stock_sheet.dart';
+import 'widgets/delete_menu_dialog.dart';
 import 'profile_operator_screen.dart';
 import '../../core/theme/app_colors.dart';
 
@@ -65,6 +66,13 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tidak bisa membuka galeri.')));
     }
+  }
+
+  Future<void> _delete() async {
+    final id = _i(_p['product_id'], 0);
+    if (id <= 0) return;
+    final done = await DeleteMenuDialog.confirmAndDelete(context, productId: id, name: _name.text.trim().isEmpty ? (_p['product_name']?.toString() ?? 'menu') : _name.text.trim());
+    if (done && mounted) Navigator.pop(context, true);
   }
 
   Future<void> _save() async {
@@ -435,6 +443,21 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                                 Text('Simpan & Perbarui Menu', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
                               ],
                             ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: OutlinedButton.icon(
+                          onPressed: _saving ? null : _delete,
+                          icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFDC2626), size: 20),
+                          label: const Text('Hapus Menu', style: TextStyle(color: Color(0xFFDC2626), fontSize: 14, fontWeight: FontWeight.w800)),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFFFFB4B4)),
+                            backgroundColor: const Color(0xFFFFF1F1),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
                           ),
                         ),
                       ),

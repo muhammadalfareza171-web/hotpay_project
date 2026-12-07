@@ -10,7 +10,7 @@ import 'operator_orders_screen.dart';
 import 'revenue_screen.dart';
 import 'widgets/critical_stock_sheet.dart';
 import 'widgets/quick_restock_sheet.dart';
-import 'widgets/sales_bar_chart.dart';
+import 'widgets/sales_trend_card.dart';
 import 'widgets/operator_chrome.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -21,8 +21,6 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProviderStateMixin {
-  int _selectedTrend = 0; // 0 = Hari, 1 = Minggu, 2 = Bulan (default: Hari, sesuai desain)
-
   Map<String, dynamic>? _dashData;
   Map<String, dynamic>? _operator;
   List<Map<String, dynamic>> _alerts = [];
@@ -149,74 +147,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     return 'Rp${n < 0 ? '-' : ''}$buf';
   }
 
-  /// 2400000 -> "2.4jt", 3150000 -> "3.15jt", 85000 -> "85k".
-  String _short(num v) {
-    if (v >= 1000000) {
-      var s = (v / 1000000).toStringAsFixed(2);
-      s = s.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
-      return '${s}jt';
-    }
-    if (v >= 1000) return '${(v / 1000).round()}k';
-    return '${v.round()}';
-  }
-
-  /// Bentuk data grafik dari /dashboard/operator -> trends (0 harian, 1 mingguan, 2 bulanan).
-  Map<int, Map<String, dynamic>> get _trendData {
-    final raw = _dashData?['trends'];
-    Map<String, dynamic>? pick(int i) {
-      if (raw is List && raw.length > i && raw[i] is Map) return Map<String, dynamic>.from(raw[i] as Map);
-      if (raw is Map && raw['$i'] is Map) return Map<String, dynamic>.from(raw['$i'] as Map);
-      return null;
-    }
-
-    Map<String, dynamic> build(int i) {
-      final t = pick(i);
-      if (t == null) {
-        return {
-          'title': _loading ? 'Memuat...' : 'Data belum tersedia',
-          'avg': '-',
-          'target': null,
-          'labels': <String>['-'],
-          'values': <double>[0.0],
-          'texts': <String>[''],
-          'raw': <double>[0.0],
-          'full': <String>['Rp0'],
-          'avgNum': null,
-          'targetNum': null,
-          'peak': '-',
-          'peakIndex': -1,
-          'currentIndex': 0,
-          'current': 'Rp0',
-        };
-      }
-      final labels = List<String>.from((t['labels'] as List).map((e) => e.toString()));
-      final vals = (t['values'] as List).map((e) => (e as num).toDouble()).toList();
-      final maxV = vals.isEmpty ? 0.0 : vals.reduce((a, b) => a > b ? a : b);
-      final norm = vals.map((v) => maxV <= 0 ? 0.03 : (v / maxV).clamp(0.03, 1.0).toDouble()).toList();
-      final peak = t['peak'];
-      final target = t['target'];
-      const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-      return {
-        'title': i == 0 ? 'Harian (Bulan ${months[DateTime.now().month - 1]})' : (t['title']?.toString() ?? ''),
-        'avg': '${_rp((t['average'] as num?) ?? 0)}${t['unit'] ?? ''}',
-        'target': (target is num && target > 0) ? _rp(target) : null,
-        'labels': labels,
-        'values': norm,
-        'texts': vals.map((v) => _short(v)).toList(),
-        'raw': vals,
-        'full': vals.map((v) => _rp(v)).toList(),
-        'avgNum': (t['average'] as num?)?.toDouble(),
-        'targetNum': (target is num && target > 0) ? target.toDouble() : null,
-        'peak': peak is Map ? '${peak['label']} (Rp${_short((peak['value'] as num?) ?? 0)})' : '-',
-        'peakIndex': (maxV > 0) ? vals.indexOf(maxV) : -1,
-        'currentIndex': (t['current_index'] is num) ? (t['current_index'] as num).toInt().clamp(0, labels.length - 1) : labels.length - 1,
-        'current': 'Rp${_short((t['current'] as num?) ?? 0)}',
-      };
-    }
-
-    return {0: build(0), 1: build(1), 2: build(2)};
-  }
-
   Map<String, dynamic> get _summary =>
       _dashData?['summary'] is Map ? Map<String, dynamic>.from(_dashData!['summary'] as Map) : <String, dynamic>{};
   Map<String, dynamic> get _machine =>
@@ -332,7 +262,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                 _buildAlertBanner(),
                 const SizedBox(height: 14),
               ],
-              _buildSalesChartSection(),
+              SalesTrendCard(trends: _dashData?['trends'], loading: _loading),
               const SizedBox(height: 22),
               _buildSoldTodaySection(),
             ],
@@ -678,123 +608,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             child: const Text('Lihat Stok', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
           ),
         ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Tren penjualan
-  // ---------------------------------------------------------------------------
-  Widget _buildSalesChartSection() {
-    final d = _trendData[_selectedTrend]!;
-    final labels = d['labels'] as List<String>;
-    final texts = d['texts'] as List<String>;
-    final peakIndex = d['peakIndex'] as int;
-    final currentIndex = d['currentIndex'] as int;
-    final target = d['target'] as String?;
-    final unitName = ['Hari', 'Mgg', 'Bln'][_selectedTrend];
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 12, offset: const Offset(0, 4))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Tren Penjualan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
-                    Text(d['title'] as String, style: const TextStyle(fontSize: 11, color: OpColors.brownText)),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(color: OpColors.lavenderDeep, borderRadius: BorderRadius.circular(20)),
-                child: Row(children: [_trendTab('Hari', 0), _trendTab('Minggu', 1), _trendTab('Bulan', 2)]),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: OpColors.lavender, borderRadius: BorderRadius.circular(12)),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text.rich(TextSpan(style: const TextStyle(fontSize: 10, color: OpColors.brownText), children: [
-                  const TextSpan(text: 'Rata-rata: '),
-                  TextSpan(text: (d['avg'] as String), style: const TextStyle(fontWeight: FontWeight.w800, color: OpColors.navy)),
-                ])),
-                if (target != null)
-                  Text.rich(TextSpan(style: const TextStyle(fontSize: 10, color: OpColors.brownText), children: [
-                    const TextSpan(text: 'Target: '),
-                    TextSpan(text: target, style: const TextStyle(fontWeight: FontWeight.w800, color: OpColors.navy)),
-                  ])),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          SalesBarChart(
-            key: ValueKey('trend-$_selectedTrend-${labels.length}-${(d['raw'] as List<double>).fold<double>(0, (a, b) => a + b)}'),
-            labels: labels,
-            values: d['raw'] as List<double>,
-            shortTexts: texts,
-            fullTexts: d['full'] as List<String>,
-            peakIndex: peakIndex,
-            currentIndex: currentIndex,
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(color: OpColors.lavender, borderRadius: BorderRadius.circular(12)),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.circle, size: 9, color: Color(0xFF131B2E)),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text('Puncak: ${d['peak']}',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: OpColors.navy)),
-                    ),
-                  ]),
-                ),
-                const SizedBox(width: 8),
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.circle, size: 9, color: Color(0xFFFF6A13)),
-                  const SizedBox(width: 5),
-                  Text.rich(TextSpan(style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: OpColors.navy), children: [
-                    TextSpan(text: '$unitName ini: '),
-                    TextSpan(text: d['current'] as String, style: const TextStyle(color: Color(0xFFC2410C), fontWeight: FontWeight.w800)),
-                  ])),
-                ]),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _trendTab(String title, int index) {
-    final selected = _selectedTrend == index;
-    return GestureDetector(
-      onTap: () => setState(() => _selectedTrend = index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-        decoration: BoxDecoration(color: selected ? OpColors.navy : Colors.transparent, borderRadius: BorderRadius.circular(20)),
-        child: Text(title, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: selected ? Colors.white : OpColors.brownText)),
       ),
     );
   }

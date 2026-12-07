@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class MediaController extends Controller
 {
     /** Hanya folder ini yang boleh diakses publik. */
-    private const ALLOWED_DIRS = ['avatars', 'products', 'menu'];
+    private const ALLOWED_DIRS = ['avatars', 'products', 'menu', 'drafts'];
 
     private const MIME = [
         'jpg' => 'image/jpeg',

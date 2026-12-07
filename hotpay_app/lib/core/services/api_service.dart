@@ -527,15 +527,22 @@ class ApiService {
 
   /// Pemantauan transaksi (KF06). [status]: pending|paid|processing|completed|failed|cancelled|expired.
   /// Isi: {summary, orders, meta}.
-  static Future<Map<String, dynamic>?> getOperatorOrders({String? status, String? query}) async {
+  static Future<Map<String, dynamic>?> getOperatorOrders({String? status, String? query, String? from, String? to, int page = 1}) async {
     final q = <String, String>{
-      'per_page': '50',
+      'per_page': '30',
+      'page': '$page',
       if (status != null && status.isNotEmpty) 'status': status,
       if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+      'from': ?from,
+      'to': ?to,
     };
     final r = await _send('GET', '/operator/orders', query: q);
     return r.ok ? r.dataMap : null;
   }
+
+  /// Kendali manual proses mesin: retry | ready | complete | fail (fail wajib [reason]).
+  static Future<ApiResult> operatorOrderControl({required String orderCode, required String action, String? reason}) =>
+      _send('POST', '/operator/orders/$orderCode/process', body: {'action': action, if (reason != null && reason.isNotEmpty) 'reason': reason});
 
   static Future<List<Map<String, dynamic>>> getOperatorSlots() async {
     final r = await _send('GET', '/operator/slots');
@@ -558,6 +565,27 @@ class ApiService {
     Uint8List? image,
   }) =>
       _multipart('/operator/product/update/$productId', fields, file: image, fileField: 'image', fileName: 'menu.jpg');
+
+  // ---- Draf menu (tersimpan di server, belum aktif / belum memakai slot) ----
+  static Future<List<Map<String, dynamic>>> operatorGetDrafts() async {
+    final r = await _send('GET', '/operator/drafts');
+    if (!r.ok || r.data is! List) return [];
+    return (r.data as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  }
+
+  /// [draftId] null = draf baru, selain itu memperbarui draf yang ada.
+  static Future<ApiResult> operatorSaveDraft({int? draftId, required Map<String, String> fields, Uint8List? image}) =>
+      _multipart(draftId == null ? '/operator/drafts' : '/operator/drafts/$draftId', fields, file: image, fileField: 'image', fileName: 'draf.jpg');
+
+  static Future<ApiResult> operatorDeleteDraft(int draftId) => _send('DELETE', '/operator/drafts/$draftId');
+
+  /// Jadikan draf sebagai menu utama. [fields] menimpa isi draf; boleh kosong untuk memakai isi draf apa adanya.
+  static Future<ApiResult> operatorPublishDraft({required int draftId, Map<String, String> fields = const {}, Uint8List? image}) =>
+      _multipart('/operator/drafts/$draftId/publish', fields, file: image, fileField: 'image', fileName: 'menu.jpg');
+
+  /// Hapus menu (atau nonaktifkan bila sudah punya riwayat transaksi — diputuskan server).
+  static Future<ApiResult> operatorDeleteProduct({required int productId}) =>
+      _send('DELETE', '/operator/product/$productId');
 }
 
 /// Hasil unduhan ekspor laporan.

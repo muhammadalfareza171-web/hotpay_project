@@ -3,9 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/menu_draft_store.dart';
 
 class AddFoodScreen extends StatefulWidget {
-  const AddFoodScreen({super.key});
+  /// Bila diisi, form dibuka dengan isi draf tersebut (lanjutkan draf).
+  final MenuDraft? draft;
+
+  const AddFoodScreen({super.key, this.draft});
 
   @override
   State<AddFoodScreen> createState() => _AddFoodScreenState();
@@ -30,10 +34,81 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
   final _capacity = TextEditingController();
   final _threshold = TextEditingController();
 
+  /// id draf di server (null = menu baru biasa). Menyimpan ulang memperbarui draf yang sama.
+  late final int? _draftId = widget.draft?.id;
+  bool _draftHasImage = false;
+  int? _draftSlotId;
+  bool _savingDraft = false;
+
   @override
   void initState() {
     super.initState();
+    _applyDraft();
     _loadSlots();
+  }
+
+  /// Isi ulang form dari draf yang tersimpan di server.
+  void _applyDraft() {
+    final d = widget.draft;
+    if (d == null) return;
+    final r = d.raw;
+    _name.text = r['product_name']?.toString() ?? '';
+    _desc.text = r['description']?.toString() ?? '';
+    if (r['prep_time_sec'] != null) _prep.text = '${r['prep_time_sec']}';
+    _portion.text = r['portion_size']?.toString() ?? '';
+    if (d.price > 0) _price.text = '${d.price}';
+    if (r['capacity'] != null) _capacity.text = '${r['capacity']}';
+    if (r['low_stock_threshold'] != null) _threshold.text = '${r['low_stock_threshold']}';
+    _selectedCategory = r['category']?.toString() ?? _selectedCategory;
+    if (r['target_temp'] is num) _targetTemp = (r['target_temp'] as num).toInt();
+    if (r['is_active'] is bool) _showInMenu = r['is_active'] as bool;
+    _draftHasImage = d.hasImage;
+    _draftSlotId = d.slotId;
+  }
+
+  /// Isi form -> field yang dipakai server (sama untuk draf dan menu).
+  Map<String, String> _formFields({bool forDraft = false}) {
+    final fields = <String, String>{
+      'product_name': _name.text.trim(),
+      'category': _selectedCategory,
+      'description': _desc.text.trim(),
+      'target_temp': '$_targetTemp',
+      'is_active': _showInMenu ? '1' : '0',
+    };
+    final price = int.tryParse(_price.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    if (price != null && price > 0) fields['price'] = '$price';
+    if (_selectedSlotId != null) fields['slot_id'] = '$_selectedSlotId';
+    final prep = int.tryParse(_prep.text.trim());
+    if (prep != null) fields['prep_time_sec'] = '$prep';
+    if (_portion.text.trim().isNotEmpty) fields['portion_size'] = _portion.text.trim();
+    final cap = int.tryParse(_capacity.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    if (cap != null && cap > 0) fields['capacity'] = '$cap';
+    final thr = int.tryParse(_threshold.text.replaceAll(RegExp(r'[^0-9]'), ''));
+    if (thr != null) fields['low_stock_threshold'] = '$thr';
+    return fields;
+  }
+
+  /// Simpan draf di SERVER: belum tampil ke pelanggan dan belum memakai slot kios.
+  Future<void> _saveDraft() async {
+    if (_savingDraft || _saving) return;
+    if (_name.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Isi nama menu dulu sebelum menyimpan draf.')));
+      return;
+    }
+    setState(() => _savingDraft = true);
+    final res = await MenuDraftStore.save(id: _draftId, fields: _formFields(forDraft: true), image: _image);
+    if (!mounted) return;
+    setState(() => _savingDraft = false);
+    if (!res.ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message), backgroundColor: Colors.red));
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context, true);
+    messenger.showSnackBar(const SnackBar(
+      content: Text('Draf tersimpan. Buka bagian "Draf Menu" di halaman Stok untuk mengubah atau mengaktifkannya.'),
+      backgroundColor: Color(0xFF2C3545),
+    ));
   }
 
   @override
@@ -53,6 +128,9 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
       if (slots.isNotEmpty) {
         final empty = slots.where((s) => s['is_empty'] == true).toList();
         _selectedSlotId = ((empty.isNotEmpty ? empty.first : slots.first)['slot_id'] as num).toInt();
+        if (_draftSlotId != null && slots.any((s) => (s['slot_id'] as num).toInt() == _draftSlotId)) {
+          _selectedSlotId = _draftSlotId;
+        }
       }
     });
   }
@@ -86,24 +164,14 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
     }
 
     setState(() => _saving = true);
-    final fields = <String, String>{
-      'product_name': name,
-      'category': _selectedCategory,
-      'description': _desc.text.trim(),
-      'price': '$price',
-      'slot_id': '$_selectedSlotId',
-      'target_temp': '$_targetTemp',
-      'is_active': _showInMenu ? '1' : '0',
-    };
-    final prep = int.tryParse(_prep.text.trim());
-    if (prep != null) fields['prep_time_sec'] = '$prep';
-    if (_portion.text.trim().isNotEmpty) fields['portion_size'] = _portion.text.trim();
-    final cap = int.tryParse(_capacity.text.replaceAll(RegExp(r'[^0-9]'), ''));
-    if (cap != null && cap > 0) fields['capacity'] = '$cap';
-    final thr = int.tryParse(_threshold.text.replaceAll(RegExp(r'[^0-9]'), ''));
-    if (thr != null) fields['low_stock_threshold'] = '$thr';
+    final fields = _formFields();
+    fields['price'] = '$price';
+    fields['slot_id'] = '$_selectedSlotId';
 
-    final res = await ApiService.operatorAddProduct(fields: fields, image: _image);
+    // Dari draf: server membuat menu lalu menghapus drafnya. Menu baru: tambah biasa.
+    final res = _draftId != null
+        ? await MenuDraftStore.publish(id: _draftId, fields: fields, image: _image)
+        : await ApiService.operatorAddProduct(fields: fields, image: _image);
     if (!mounted) return;
     setState(() => _saving = false);
     if (!res.ok) {
@@ -204,7 +272,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                             children: [
                               Container(padding: const EdgeInsets.all(16), decoration: const BoxDecoration(color: Color(0xFFE8EEFE), shape: BoxShape.circle), child: const Icon(Icons.image_outlined, size: 32, color: Color(0xFFD84315))),
                               const SizedBox(height: 16),
-                              Text(_image == null ? 'Unggah Foto Makanan Kios' : 'Foto dipilih ✓', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
+                              Text(_image != null ? 'Foto dipilih ✓' : (_draftHasImage ? 'Foto draf tersimpan ✓ (ketuk untuk ganti)' : 'Unggah Foto Makanan Kios'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
                               const SizedBox(height: 4),
                               const Text('Format JPG/PNG rasio 1:1, min. 600x600 px.', style: TextStyle(fontSize: 11, color: Colors.black54)),
                               const SizedBox(height: 16),
@@ -541,9 +609,9 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                         width: double.infinity,
                         height: 56,
                         child: OutlinedButton(
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: _savingDraft ? null : _saveDraft,
                           style: OutlinedButton.styleFrom(side: BorderSide(color: Colors.orange.shade200), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28))),
-                          child: const Text('Simpan Sebagai Draf', style: TextStyle(color: Color(0xFFD84315), fontSize: 14, fontWeight: FontWeight.bold)),
+                          child: _savingDraft ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFFD84315))) : const Text('Simpan Sebagai Draf', style: TextStyle(color: Color(0xFFD84315), fontSize: 14, fontWeight: FontWeight.bold)),
                         ),
                       ),
                       const SizedBox(height: 16),

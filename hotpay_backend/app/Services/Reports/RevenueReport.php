@@ -117,12 +117,23 @@ class RevenueReport
         ];
     }
 
-    public static function topProducts(int $limit = 5): Collection
+    /** Total pendapatan (transaksi dibayar) pada bulan dari [$ref]. */
+    public static function monthRevenue(CarbonImmutable $ref): int
+    {
+        return (int) round((float) Transaction::query()
+            ->whereIn('status', self::PAID_STATUSES)
+            ->whereBetween('paid_at', [$ref->startOfMonth(), $ref->endOfMonth()])
+            ->sum('total_amount'));
+    }
+
+    /** Menu terlaris berdasarkan pendapatan; [$from]/[$to] membatasi waktu bayar (null = semua waktu). */
+    public static function topProducts(int $limit = 5, ?CarbonImmutable $from = null, ?CarbonImmutable $to = null): Collection
     {
         return DB::table('transaction_items')
             ->join('transactions', 'transaction_items.transaction_id', '=', 'transactions.transaction_id')
             ->join('products', 'transaction_items.product_id', '=', 'products.product_id')
             ->whereIn('transactions.status', self::PAID_STATUSES)
+            ->when($from && $to, fn ($q) => $q->whereBetween('transactions.paid_at', [$from, $to]))
             ->select(
                 'products.product_id',
                 'products.product_name',
