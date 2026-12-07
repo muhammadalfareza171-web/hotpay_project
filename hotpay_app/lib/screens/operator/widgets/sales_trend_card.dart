@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
 import 'operator_chrome.dart';
 import 'sales_bar_chart.dart';
@@ -11,7 +13,10 @@ class SalesTrendCard extends StatefulWidget {
   final dynamic trends;
   final bool loading;
 
-  const SalesTrendCard({super.key, required this.trends, this.loading = false});
+  /// Dipanggil setelah operator menyimpan target baru, agar layar induk memuat ulang data grafik.
+  final VoidCallback? onTargetsChanged;
+
+  const SalesTrendCard({super.key, required this.trends, this.loading = false, this.onTargetsChanged});
 
   @override
   State<SalesTrendCard> createState() => _SalesTrendCardState();
@@ -156,17 +161,27 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
                     ),
                   ]),
                 ),
-                if (target != null) ...[
-                  const SizedBox(width: 8),
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    _dash(OpColors.navy),
-                    const SizedBox(width: 5),
-                    Text.rich(TextSpan(style: const TextStyle(fontSize: 10, color: OpColors.brownText), children: [
-                      const TextSpan(text: 'Target: '),
-                      TextSpan(text: target, style: const TextStyle(fontWeight: FontWeight.w800, color: OpColors.navy)),
-                    ])),
-                  ]),
-                ],
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: _editTargets,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      _dash(OpColors.navy),
+                      const SizedBox(width: 5),
+                      if (target != null)
+                        Text.rich(TextSpan(style: const TextStyle(fontSize: 10, color: OpColors.brownText), children: [
+                          const TextSpan(text: 'Target: '),
+                          TextSpan(text: target, style: const TextStyle(fontWeight: FontWeight.w800, color: OpColors.navy)),
+                        ]))
+                      else
+                        const Text('Atur target', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFC2410C))),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.edit_outlined, size: 12, color: Color(0xFF475569)),
+                    ]),
+                  ),
+                ),
               ],
             ),
           ),
@@ -224,6 +239,11 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
     );
   }
 
+  Future<void> _editTargets() async {
+    final saved = await OpPopup.show<bool>(context, builder: (_) => const _TargetEditor());
+    if (saved == true) widget.onTargetsChanged?.call();
+  }
+
   /// Penanda garis putus-putus kecil (legend rata-rata / target).
   Widget _dash(Color c) => Row(
         mainAxisSize: MainAxisSize.min,
@@ -253,6 +273,147 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
           child: Text(title),
         ),
       ),
+    );
+  }
+}
+
+/// Pop-up untuk mengatur target pendapatan harian / mingguan / bulanan (disimpan di server).
+class _TargetEditor extends StatefulWidget {
+  const _TargetEditor();
+
+  @override
+  State<_TargetEditor> createState() => _TargetEditorState();
+}
+
+class _TargetEditorState extends State<_TargetEditor> {
+  final _daily = TextEditingController();
+  final _weekly = TextEditingController();
+  final _monthly = TextEditingController();
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _daily.dispose();
+    _weekly.dispose();
+    _monthly.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final t = await ApiService.getOperatorTargets();
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      if (t == null) {
+        _error = 'Target saat ini tidak dapat dimuat. Anda tetap bisa mengisi angka baru.';
+      } else {
+        _daily.text = '${t['daily']}';
+        _weekly.text = '${t['weekly']}';
+        _monthly.text = '${t['monthly']}';
+      }
+    });
+  }
+
+  int _n(TextEditingController c) => int.tryParse(c.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final res = await ApiService.updateOperatorTargets(daily: _n(_daily), weekly: _n(_weekly), monthly: _n(_monthly));
+    if (!mounted) return;
+    if (!res.ok) {
+      setState(() {
+        _saving = false;
+        _error = res.message;
+      });
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.pop(context, true);
+    messenger.showSnackBar(const SnackBar(content: Text('Target pendapatan disimpan.'), backgroundColor: Color(0xFF2C3545)));
+  }
+
+  Widget _field(String label, String hint, TextEditingController c, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF8D3B00))),
+          const SizedBox(height: 6),
+          TextField(
+            controller: c,
+            enabled: !_loading && !_saving,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            decoration: InputDecoration(
+              prefixIcon: Icon(icon, size: 18, color: const Color(0xFF8D3B00)),
+              prefixText: 'Rp ',
+              hintText: hint,
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return OpDialogFrame(
+      title: 'Atur Target Penjualan',
+      subtitle: 'Garis target di grafik mengikuti angka ini',
+      footer: SizedBox(
+        height: 50,
+        child: ElevatedButton(
+          onPressed: (_loading || _saving) ? null : _save,
+          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6A13), disabledBackgroundColor: const Color(0xFFFFB38A), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+          child: _saving
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
+              : const Text('Simpan Target', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+        ),
+      ),
+      child: _loading
+          ? const Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: CircularProgressIndicator()))
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _field('Target per Hari', 'mis. 300000', _daily, Icons.today_outlined),
+                _field('Target per Minggu', 'mis. 2000000', _weekly, Icons.date_range_outlined),
+                _field('Target per Bulan', 'mis. 8000000', _monthly, Icons.calendar_month_outlined),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: const Color(0xFFF1F2FD), borderRadius: BorderRadius.circular(12)),
+                  child: const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF475069)),
+                      SizedBox(width: 8),
+                      Expanded(child: Text('Isi 0 untuk menyembunyikan garis target pada tab tersebut.', style: TextStyle(fontSize: 11, color: Color(0xFF475069), height: 1.35))),
+                    ],
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_error!, style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 12, fontWeight: FontWeight.w700)),
+                ],
+              ],
+            ),
     );
   }
 }

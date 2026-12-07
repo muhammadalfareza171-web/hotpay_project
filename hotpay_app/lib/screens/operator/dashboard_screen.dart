@@ -215,13 +215,9 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
 
   /// Ketuk kartu makanan -> sheet "Aksi Cepat Slot & Restok Makanan" untuk slot itu (data dari database).
   void _openRestockFor(Map<String, dynamic> f) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => OperatorTheme(
-        child: QuickRestockSheet(slots: [f], kioskId: _kioskId, temperature: _temperature, onRestocked: _load),
-      ),
+    OpPopup.show(
+      context,
+      builder: (_) => QuickRestockSheet(slots: [f], kioskId: _kioskId, temperature: _temperature, onRestocked: _load),
     );
   }
 
@@ -262,7 +258,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                 _buildAlertBanner(),
                 const SizedBox(height: 14),
               ],
-              SalesTrendCard(trends: _dashData?['trends'], loading: _loading),
+              SalesTrendCard(trends: _dashData?['trends'], loading: _loading, onTargetsChanged: _load),
               const SizedBox(height: 22),
               _buildSoldTodaySection(),
             ],

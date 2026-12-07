@@ -140,6 +140,9 @@ class ApiService {
         case 'PUT':
           res = await http.put(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(timeout);
           break;
+        case 'DELETE':
+          res = await http.delete(uri, headers: headers).timeout(timeout);
+          break;
         default:
           res = await http.get(uri, headers: headers).timeout(timeout);
       }
@@ -565,6 +568,19 @@ class ApiService {
     Uint8List? image,
   }) =>
       _multipart('/operator/product/update/$productId', fields, file: image, fileField: 'image', fileName: 'menu.jpg');
+
+  // ---- Target pendapatan (garis target di grafik), diatur operator ----
+  static Future<Map<String, int>?> getOperatorTargets() async {
+    final r = await _send('GET', '/operator/settings/targets');
+    if (!r.ok) return null;
+    final m = r.dataMap;
+    int v(String k) => (m[k] as num?)?.toInt() ?? 0;
+    return {'daily': v('daily'), 'weekly': v('weekly'), 'monthly': v('monthly')};
+  }
+
+  /// Nilai 0 = target disembunyikan dari grafik.
+  static Future<ApiResult> updateOperatorTargets({required int daily, required int weekly, required int monthly}) =>
+      _send('PUT', '/operator/settings/targets', body: {'daily': daily, 'weekly': weekly, 'monthly': monthly});
 
   // ---- Draf menu (tersimpan di server, belum aktif / belum memakai slot) ----
   static Future<List<Map<String, dynamic>>> operatorGetDrafts() async {

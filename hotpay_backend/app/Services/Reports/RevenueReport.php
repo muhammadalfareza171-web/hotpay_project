@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Models\AppSetting;
 use App\Models\Transaction;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -113,7 +114,8 @@ class RevenueReport
             'peak' => $peakIdx === null ? null : ['label' => $labels[$peakIdx], 'value' => $max],
             'current' => $current,
             'current_index' => $currentIndex ?? max(0, count($values) - 1), // batang periode berjalan
-            'target' => (int) config("operator.revenue_targets.{$period}", 0),
+            // diatur operator dari aplikasi (tabel app_settings); bila kosong memakai config/.env
+            'target' => (int) AppSetting::get("revenue_target_{$period}", (string) config("operator.revenue_targets.{$period}", 0)),
         ];
     }
 

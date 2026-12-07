@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/operator_theme.dart';
 import 'package:flutter/services.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../widgets/hotpay_logo.dart';
@@ -198,6 +199,113 @@ class OpCenteredSheet extends StatelessWidget {
           padding: EdgeInsets.only(top: mq.padding.top + 72, bottom: mq.padding.bottom + 84),
           child: Center(
             child: GestureDetector(onTap: () {}, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pop-up operator: muncul di TENGAH layar (memudar + membesar halus), bukan naik dari bawah.
+/// Tertutup dengan: tombol X, ketuk area gelap di luar kartu, atau tombol Kembali.
+class OpPopup {
+  static Future<T?> show<T>(BuildContext context, {required WidgetBuilder builder}) {
+    return showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Tutup',
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (ctx, a1, a2) => Material(type: MaterialType.transparency, child: OperatorTheme(child: builder(ctx))),
+      transitionBuilder: (ctx, anim, secondary, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved), child: child),
+        );
+      },
+    );
+  }
+}
+
+/// Kerangka kartu pop-up standar: judul + tombol X di kepala, isi bisa di-scroll, footer tetap terlihat.
+class OpDialogFrame extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Widget? trailing; // mis. lencana status, di sebelah tombol X
+  final Widget child;
+  final Widget? footer;
+
+  const OpDialogFrame({super.key, required this.title, this.subtitle, this.trailing, required this.child, this.footer});
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return SizedBox.expand(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.maybePop(context),
+        child: SafeArea(
+          child: Center(
+            child: GestureDetector(
+              onTap: () {},
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                constraints: BoxConstraints(maxWidth: 460, maxHeight: mq.size.height * 0.86),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8F9FA),
+                  borderRadius: BorderRadius.circular(26),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 30, offset: const Offset(0, 12))],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
+                                if (subtitle != null) ...[
+                                  const SizedBox(height: 2),
+                                  Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (trailing != null) ...[trailing!, const SizedBox(width: 8)],
+                          Tooltip(
+                            message: 'Tutup',
+                            child: InkWell(
+                              onTap: () => Navigator.maybePop(context),
+                              customBorder: const CircleBorder(),
+                              child: Container(
+                                width: 38,
+                                height: 38,
+                                decoration: const BoxDecoration(color: Color(0xFFE9ECFF), shape: BoxShape.circle),
+                                child: const Icon(Icons.close_rounded, size: 20, color: Color(0xFF1E293B)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                        child: child,
+                      ),
+                    ),
+                    if (footer != null) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 16), child: footer),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

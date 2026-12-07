@@ -3,7 +3,6 @@ import '../../../core/services/api_service.dart';
 import '../../../core/utils/alert_snooze.dart';
 import '../../../core/utils/food_images.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/operator_theme.dart';
 import '../../../widgets/app_image.dart';
 import 'notification_sheet.dart';
 import 'quick_restock_sheet.dart';
@@ -24,12 +23,7 @@ class CriticalStockSheet extends StatefulWidget {
 
   /// Buka pop-up. Bila tidak ada stok kritis, langsung tampilkan daftar notifikasi biasa.
   static Future<void> show(BuildContext context, {VoidCallback? onChanged}) {
-    return showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => OperatorTheme(child: CriticalStockSheet(onChanged: onChanged)),
-    );
+    return OpPopup.show(context, builder: (_) => CriticalStockSheet(onChanged: onChanged));
   }
 
   @override
@@ -102,12 +96,7 @@ class _CriticalStockSheetState extends State<CriticalStockSheet> {
     final rootContext = Navigator.of(context).context;
     final onChanged = widget.onChanged;
     Navigator.pop(context);
-    showModalBottomSheet(
-      context: rootContext,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => OperatorTheme(child: QuickRestockSheet(slots: slots, kioskId: _kioskId, onRestocked: onChanged)),
-    );
+    OpPopup.show(rootContext, builder: (_) => QuickRestockSheet(slots: slots, kioskId: _kioskId, onRestocked: onChanged));
   }
 
   Future<void> _snooze() async {
@@ -131,12 +120,7 @@ class _CriticalStockSheetState extends State<CriticalStockSheet> {
     final rootContext = Navigator.of(context).context;
     final onChanged = widget.onChanged;
     Navigator.pop(context);
-    showModalBottomSheet(
-      context: rootContext,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => const OperatorTheme(child: NotificationSheet()),
-    ).then((_) => onChanged?.call());
+    OpPopup.show(rootContext, builder: (_) => const NotificationSheet()).then((_) => onChanged?.call());
   }
 
   @override
@@ -148,7 +132,6 @@ class _CriticalStockSheetState extends State<CriticalStockSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)))),
             const SizedBox(height: 14),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

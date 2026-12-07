@@ -44,7 +44,50 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
   void initState() {
     super.initState();
     _applyDraft();
+    _baseline = _snap();
     _loadSlots();
+  }
+
+  /// Gambaran isi form, untuk mendeteksi perubahan yang belum disimpan.
+  late String _baseline;
+  String _snap() => [
+        _name.text, _desc.text, _prep.text, _portion.text, _price.text, _capacity.text, _threshold.text,
+        _selectedCategory, '$_targetTemp', '$_showInMenu', '${_image?.length ?? 0}',
+      ].join('|');
+
+  bool get _dirty => !_saving && !_savingDraft && _snap() != _baseline;
+
+  /// Tombol Kembali / panah / Batalkan: bila ada isi yang belum disimpan, tawarkan pilihan dulu.
+  Future<void> _onBack(bool didPop, Object? result) async {
+    if (didPop) return;
+    if (!_dirty) {
+      Navigator.pop(context);
+      return;
+    }
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: const Text('Keluar tanpa menyimpan?', style: TextStyle(fontWeight: FontWeight.w900)),
+        content: const Text('Isian menu ini belum disimpan. Simpan sebagai draf agar bisa dilanjutkan nanti, atau buang.', style: TextStyle(fontSize: 13, height: 1.4)),
+        actionsOverflowDirection: VerticalDirection.down,
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, 'stay'), child: const Text('Lanjut Mengisi')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'discard'), child: const Text('Buang', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800))),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, 'draft'),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6A13), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+            child: const Text('Simpan Draf', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (choice == 'discard') {
+      Navigator.pop(context);
+    } else if (choice == 'draft') {
+      _saveDraft();
+    }
   }
 
   /// Isi ulang form dari draf yang tersimpan di server.
@@ -185,7 +228,14 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: _onBack,
+      child: GestureDetector(
+      // ketuk area kosong -> keyboard tertutup
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: AppColors.header,
         statusBarIconBrightness: Brightness.dark,
@@ -208,7 +258,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                     children: [
                       IconButton(
                         icon: const Icon(Icons.arrow_back_rounded, color: Colors.black87),
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: () => Navigator.maybePop(context),
                       ),
                       Image.asset('assets/images/logo.jpeg', height: 32, errorBuilder: (c, e, s) => const Icon(Icons.local_fire_department, color: Colors.orange, size: 32)),
                       const SizedBox(width: 8),
@@ -241,6 +291,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
             // ==========================================
             Expanded(
               child: SingleChildScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
                   child: Column(
@@ -615,7 +666,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Center(child: TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batalkan Perubahan', style: TextStyle(color: Colors.black54, fontWeight: FontWeight.bold)))),
+                      Center(child: TextButton(onPressed: () => Navigator.maybePop(context), child: const Text('Batalkan Perubahan', style: TextStyle(color: Colors.black54, fontWeight: FontWeight.bold)))),
                       const SizedBox(height: 24),
                     ],
                   ),
@@ -624,8 +675,8 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
             ],
           ),
         ),
-      );
-    }
+      )));
+  }
 
   // --- WIDGET HELPER KHUSUS FORM ---
   

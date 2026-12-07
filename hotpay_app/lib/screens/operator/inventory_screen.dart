@@ -449,7 +449,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 child: ElevatedButton.icon(
                   onPressed: () {
                     // Membuka Bottom Sheet Restok Cepat
-                    showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent, builder: (c) => OperatorTheme(child: QuickRestockSheet(slots: [raw], kioskId: _kioskId, onRestocked: _load)));
+                    OpPopup.show(context, builder: (c) => QuickRestockSheet(slots: [raw], kioskId: _kioskId, onRestocked: _load));
                   },
                   icon: Icon(isHabis ? Icons.inventory_2_outlined : (isRestockCepat ? Icons.bolt_rounded : Icons.dashboard_customize_outlined), size: 16, color: (isHabis || isRestockCepat) ? Colors.white : const Color(0xFF1E1E2C)),
                   label: Text(isHabis ? 'Isi Ulang' : (isRestockCepat ? 'Restok Cepat' : 'Restok'), style: TextStyle(color: (isHabis || isRestockCepat) ? Colors.white : const Color(0xFF1E1E2C), fontSize: 12.5, fontWeight: FontWeight.w800)),

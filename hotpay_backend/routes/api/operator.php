@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Operator\OrderController;
 use App\Http\Controllers\Api\Operator\ProductStatusController;
 use App\Http\Controllers\Api\Operator\ProfileController;
 use App\Http\Controllers\Api\Operator\RevenueController;
+use App\Http\Controllers\Api\Operator\SettingsController;
 use App\Http\Controllers\Api\Operator\StockMovementController;
 use Illuminate\Support\Facades\Route;
 
@@ -51,6 +52,10 @@ Route::middleware(['auth:sanctum', 'role:operator'])->group(function () {
         Route::post('/product/update/{product_id}', [MenuController::class, 'update'])->whereNumber('product_id');
         Route::put('/product/update/{product_id}', [MenuController::class, 'update'])->whereNumber('product_id');
         Route::delete('/product/{product_id}', [MenuController::class, 'destroy'])->whereNumber('product_id');
+        // Pengaturan target pendapatan (garis target di grafik)
+        Route::get('/settings/targets', [SettingsController::class, 'targets']);
+        Route::put('/settings/targets', [SettingsController::class, 'updateTargets']);
+
         // Draf menu baru (belum aktif, belum memakai slot)
         Route::get('/drafts', [MenuDraftController::class, 'index']);
         Route::post('/drafts', [MenuDraftController::class, 'store']);

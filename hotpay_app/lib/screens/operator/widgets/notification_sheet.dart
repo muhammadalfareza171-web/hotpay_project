@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/operator_theme.dart';
 import '../../../core/utils/alert_snooze.dart';
 import '../../../core/utils/food_images.dart';
 import '../../../widgets/app_image.dart';
@@ -97,16 +96,12 @@ class _NotificationSheetState extends State<NotificationSheet> {
       if (id > 0) bySlot[id] = n;
     }
     Navigator.pop(context);
-    showModalBottomSheet(
-      context: rootContext,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => OperatorTheme(
-        child: QuickRestockSheet(
-          slots: bySlot.values.toList(),
-          kioskId: widget.kioskId,
-          temperature: widget.temperature,
-        ),
+    OpPopup.show(
+      rootContext,
+      builder: (_) => QuickRestockSheet(
+        slots: bySlot.values.toList(),
+        kioskId: widget.kioskId,
+        temperature: widget.temperature,
       ),
     );
   }
@@ -116,17 +111,18 @@ class _NotificationSheetState extends State<NotificationSheet> {
     final items = _items ?? const <Map<String, dynamic>>[];
     final unread = _unread;
     final mq = MediaQuery.of(context);
-    final topMargin = mq.padding.top + 72; // app bar tetap terlihat di belakang sheet
+    final vMargin = mq.padding.top + 24; // kartu melayang di tengah layar
     final slotCount = unread.map((n) => _int(n['slot_id'])).toSet().length;
     final anyHabis = unread.any((n) => n['is_out_of_stock'] == true);
     final detected = _detectedText(unread.isNotEmpty ? unread : items);
 
-    return Container(
-      margin: EdgeInsets.only(top: topMargin),
-      constraints: BoxConstraints(maxHeight: mq.size.height - topMargin),
+    return OpCenteredSheet(
+      child: Container(
+      margin: const EdgeInsets.symmetric(horizontal: 14),
+      constraints: BoxConstraints(maxWidth: 460, maxHeight: mq.size.height - vMargin * 2 - 60),
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.all(Radius.circular(28)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -139,7 +135,6 @@ class _NotificationSheetState extends State<NotificationSheet> {
             padding: const EdgeInsets.fromLTRB(20, 10, 16, 12),
             child: Column(
               children: [
-                Container(width: 40, height: 4, decoration: BoxDecoration(color: const Color(0xFFD3DAF7), borderRadius: BorderRadius.circular(2))),
                 const SizedBox(height: 14),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -298,7 +293,7 @@ class _NotificationSheetState extends State<NotificationSheet> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _buildItem(Map<String, dynamic> n) {

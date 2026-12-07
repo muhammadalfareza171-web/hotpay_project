@@ -186,7 +186,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
                         ),
                         const SizedBox(height: 20),
                         // Kartu tren: widget yang SAMA dengan Dashboard (tampilan & efek persis sama)
-                        OpReveal(index: 3, child: SalesTrendCard(trends: _rev?['trends'], loading: _loading)),
+                        OpReveal(index: 3, child: SalesTrendCard(trends: _rev?['trends'], loading: _loading, onTargetsChanged: _load)),
                         const SizedBox(height: 28),
                         OpReveal(index: 4, child: _buildTopSection()),
                         const SizedBox(height: 24),

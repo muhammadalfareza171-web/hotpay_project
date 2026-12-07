@@ -97,7 +97,6 @@ class _QuickRestockSheetState extends State<QuickRestockSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: const Color(0xFFF0DCD2), borderRadius: BorderRadius.circular(2)))),
             const SizedBox(height: 10),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

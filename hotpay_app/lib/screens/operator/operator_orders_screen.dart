@@ -312,6 +312,7 @@ class _OperatorOrdersScreenState extends State<OperatorOrdersScreen> with Single
                   color: OpColors.orange,
                   onRefresh: _load,
                   child: ListView(
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
                     children: [
@@ -796,106 +797,84 @@ class _OperatorOrdersScreenState extends State<OperatorOrdersScreen> with Single
     final ref = (o['payment_reference'] ?? '').toString();
     final items = ((o['items'] as List?) ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => OperatorTheme(
-        child: Container(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.86),
-          decoration: const BoxDecoration(color: Color(0xFFF8F9FA), borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-          child: SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+    OpPopup.show(
+      context,
+      builder: (ctx) => OpDialogFrame(
+        title: 'Detail Transaksi',
+        subtitle: code,
+        trailing: _pill(st),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E293B), Color(0xFF334155)]), borderRadius: BorderRadius.circular(18)),
+              child: Row(
                 children: [
-                  Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.black12, borderRadius: BorderRadius.circular(2)))),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(child: Text('Detail Transaksi', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C)))),
-                      _pill(st),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF1E293B), Color(0xFF334155)]), borderRadius: BorderRadius.circular(18)),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            const Text('Total Pembayaran', style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11, fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 4),
-                            Text(_rp((o['total_amount'] as num?) ?? 0), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
-                          ]),
-                        ),
-                        _pill(pay),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _detailSection('Pesanan', [
-                    if (items.isEmpty) const Text('-')
-                    else
-                      ...items.map((i) => Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: Row(children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(color: const Color(0xFFFFE3D3), borderRadius: BorderRadius.circular(8)),
-                                child: Text('${i['quantity'] ?? 1}x', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFFC2410C))),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(child: Text('${i['product'] ?? 'Menu'}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),
-                              if (i['slot'] != null) Text('SLOT ${i['slot']}', style: const TextStyle(fontSize: 10.5, color: Colors.black45, fontWeight: FontWeight.w700)),
-                            ]),
-                          )),
-                  ]),
-                  const SizedBox(height: 12),
-                  _detailSection('Pelanggan', [
-                    _kv('Nama', (cust['name'] ?? 'Tamu').toString()),
-                    if ((cust['phone'] ?? '').toString().isNotEmpty) _kv('Telepon', cust['phone'].toString(), onCopy: () => _copy(cust['phone'].toString(), 'Nomor telepon')),
-                  ]),
-                  const SizedBox(height: 12),
-                  _detailSection('Pembayaran', [
-                    _kv('Kode Pesanan', code, onCopy: () => _copy(code, 'Kode pesanan')),
-                    _kv('Metode', (o['payment_method'] ?? 'QRIS').toString()),
-                    _kv('Status', pay.label),
-                    if (ref.isNotEmpty) _kv('Referensi', ref, onCopy: () => _copy(ref, 'Referensi')),
-                  ]),
-                  if (o['process'] is Map) ...[
-                    const SizedBox(height: 12),
-                    _detailSection('Proses Mesin', [
-                      _kv('Tahap', _processLabel(o) ?? ((o['process'] as Map)['status']?.toString() ?? '-')),
-                      if ((o['process'] as Map)['heating_started_at'] != null) _kv('Mulai panas', _full((o['process'] as Map)['heating_started_at'].toString())),
-                      if ((o['process'] as Map)['completed_at'] != null) _kv('Selesai', _full((o['process'] as Map)['completed_at'].toString())),
-                      if (((o['process'] as Map)['error_message'] ?? '').toString().isNotEmpty) _kv('Catatan', (o['process'] as Map)['error_message'].toString()),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Total Pembayaran', style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 11, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(_rp((o['total_amount'] as num?) ?? 0), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+                      ),
                     ]),
-                  ],
-                  const SizedBox(height: 12),
-                  _detailSection('Waktu', [
-                    _kv('Dipesan', _full(o['created_at']?.toString())),
-                    _kv('Dibayar', o['paid_at'] == null ? 'Belum dibayar' : _full(o['paid_at'].toString())),
-                  ]),
-                  ..._actionButtons(ctx, o),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      style: TextButton.styleFrom(backgroundColor: const Color(0xFFE9ECFF), padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                      child: const Text('Tutup', style: TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.w800)),
-                    ),
                   ),
+                  const SizedBox(width: 8),
+                  _pill(pay),
                 ],
               ),
             ),
-          ),
+            const SizedBox(height: 12),
+            _detailSection('Pesanan', [
+              if (items.isEmpty)
+                const Text('-')
+              else
+                ...items.map((i) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: const Color(0xFFFFE3D3), borderRadius: BorderRadius.circular(8)),
+                          child: Text('${i['quantity'] ?? 1}x', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: Color(0xFFC2410C))),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text('${i['product'] ?? 'Menu'}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),
+                        if (i['slot'] != null) Text('SLOT ${i['slot']}', style: const TextStyle(fontSize: 10.5, color: Colors.black45, fontWeight: FontWeight.w700)),
+                      ]),
+                    )),
+            ]),
+            const SizedBox(height: 10),
+            _detailSection('Pelanggan', [
+              _kv('Nama', (cust['name'] ?? 'Tamu').toString()),
+              if ((cust['phone'] ?? '').toString().isNotEmpty) _kv('Telepon', cust['phone'].toString(), onCopy: () => _copy(cust['phone'].toString(), 'Nomor telepon')),
+            ]),
+            const SizedBox(height: 10),
+            _detailSection('Pembayaran', [
+              _kv('Kode Pesanan', code, onCopy: () => _copy(code, 'Kode pesanan')),
+              _kv('Metode', (o['payment_method'] ?? 'QRIS').toString()),
+              _kv('Status', pay.label),
+              if (ref.isNotEmpty) _kv('Referensi', ref, onCopy: () => _copy(ref, 'Referensi')),
+            ]),
+            if (o['process'] is Map) ...[
+              const SizedBox(height: 10),
+              _detailSection('Proses Mesin', [
+                _kv('Tahap', _processLabel(o) ?? ((o['process'] as Map)['status']?.toString() ?? '-')),
+                if ((o['process'] as Map)['heating_started_at'] != null) _kv('Mulai panas', _full((o['process'] as Map)['heating_started_at'].toString())),
+                if ((o['process'] as Map)['completed_at'] != null) _kv('Selesai', _full((o['process'] as Map)['completed_at'].toString())),
+                if (((o['process'] as Map)['error_message'] ?? '').toString().isNotEmpty) _kv('Catatan', (o['process'] as Map)['error_message'].toString()),
+              ]),
+            ],
+            const SizedBox(height: 10),
+            _detailSection('Waktu', [
+              _kv('Dipesan', _full(o['created_at']?.toString())),
+              _kv('Dibayar', o['paid_at'] == null ? 'Belum dibayar' : _full(o['paid_at'].toString())),
+            ]),
+            ..._actionButtons(ctx, o),
+          ],
         ),
       ),
     );
