@@ -11,9 +11,10 @@ import 'package:google_sign_in/google_sign_in.dart';
 class GoogleAuthService {
   GoogleAuthService._();
 
-  static const String _clientId =
-      String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID',
-          defaultValue: '607269494243-eno14rjdvak1gqadahhb6i2l2er60lf6.apps.googleusercontent.com');
+    static const String _clientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue:
+        '786702484956-sd74bo3kd0l6msudbuv4gplbqs5jgh48.apps.googleusercontent.com',);
 
   static Future<void>? _initFuture;
 

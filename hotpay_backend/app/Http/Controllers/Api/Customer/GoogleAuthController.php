@@ -35,7 +35,7 @@ class GoogleAuthController extends Controller
             return ApiResponse::error('Token Google tidak valid. Silakan coba lagi.', 401);
         }
 
-        if (empty($claims['email']) || ($claims['email_verified'] ?? false) !== true) {
+        if (empty($claims['email']) || ! filter_var($claims['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             return ApiResponse::error('Email Google Anda belum terverifikasi.', 422);
         }
 

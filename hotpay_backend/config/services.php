@@ -31,6 +31,9 @@ return [
     'google' => [
         // Web Client ID (sama dengan serverClientId di aplikasi Flutter)
         'client_id' => env('GOOGLE_CLIENT_ID'),
+        // Client ID tambahan yang boleh menjadi "aud" ID Token, dipisah koma
+        // (mis. Android / iOS bila aplikasi tidak memakai serverClientId).
+        'client_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('GOOGLE_CLIENT_IDS', ''))))),
     ],
 
     'slack' => [
