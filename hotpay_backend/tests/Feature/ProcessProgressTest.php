@@ -176,4 +176,16 @@ class ProcessProgressTest extends TestCase
             ->postJson("/api/transactions/{$trx->order_code}/acknowledge")
             ->assertStatus(409);
     }
+
+    public function test_simulator_finishes_orders_of_its_machine(): void
+    {
+        config(['hardware.auto_progress' => true, 'hardware.default_heating_duration_sec' => 60, 'hardware.pickup_grace_sec' => 30]);
+        $user = User::factory()->create();
+        [, $process] = $this->makeProcess($user, 70);
+
+        $this->artisan('hotpay:simulate-machine', ['code' => $process->machine->machine_code, '--once' => true])
+            ->assertExitCode(0);
+
+        $this->assertSame('ready_for_pickup', $process->fresh()->status);
+    }
 }

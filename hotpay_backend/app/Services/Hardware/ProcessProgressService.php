@@ -101,12 +101,13 @@ class ProcessProgressService
     }
 
     /** Majukan proses bila perlu; selalu mengembalikan proses terbaru. */
-    public function advance(MachineProcess $process): MachineProcess
+    public function advance(MachineProcess $process, bool $fromSimulator = false): MachineProcess
     {
         if (! $this->enabled() || ! array_key_exists($process->status, self::ORDER) || $process->status === 'completed') {
             return $process;
         }
-        if ($this->machineIsLive($process)) {
+        // Simulator berperan sebagai mesin itu sendiri, jadi ia boleh memajukan prosesnya.
+        if (! $fromSimulator && $this->machineIsLive($process)) {
             return $process;
         }
 

@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Models\Machine;
+use App\Models\MachineProcess;
+use App\Services\Hardware\ProcessProgressService;
 use Illuminate\Console\Command;
 
 /**
@@ -11,7 +13,7 @@ use Illuminate\Console\Command;
  * suhu & ping yang bervariasi, sehingga dashboard operator tampil hidup:
  * "Terakhir diperbarui: Baru saja", suhu bergerak, jaringan berubah.
  *
- *   php artisan hotpay:simulate-machine                 mesin pertama, kirim tiap 30 detik (Ctrl+C untuk berhenti)
+ *   php artisan hotpay:simulate-machine                 mesin pertama, kirim tiap 5 detik (Ctrl+C untuk berhenti)
  *   php artisan hotpay:simulate-machine HP-BTM-001      mesin tertentu
  *   php artisan hotpay:simulate-machine --interval=10   kirim tiap 10 detik
  *   php artisan hotpay:simulate-machine --once          kirim satu kali lalu selesai
@@ -23,12 +25,12 @@ class SimulateMachine extends Command
 {
     protected $signature = 'hotpay:simulate-machine
                             {code? : machine_code (bawaan: mesin pertama)}
-                            {--interval=30 : Jeda antar heartbeat (detik)}
+                            {--interval=5 : Jeda antar heartbeat (detik)}
                             {--once : Kirim satu heartbeat saja}';
 
     protected $description = 'Simulasikan heartbeat mesin (suhu & ping bervariasi) untuk demo. Nonaktif di production';
 
-    public function handle(): int
+    public function handle(ProcessProgressService $progress): int
     {
         if (app()->isProduction()) {
             $this->error('Simulator dinonaktifkan di production. Mesin asli harus mengirim heartbeat sendiri.');
@@ -63,6 +65,12 @@ class SimulateMachine extends Command
 
             $machine->markSeen(['temperature_c' => $temp, 'network_ms' => $ms]);
             $this->line('[' . now()->format('H:i:s') . "] heartbeat  suhu={$temp}°C  ping={$ms}ms");
+
+            // Kerjakan juga pesanannya, bukan hanya heartbeat; tanpa ini progres macet di 95%.
+            MachineProcess::where('machine_id', $machine->machine_id)
+                ->whereIn('status', ['queued', 'heating', 'dispensing', 'ready_for_pickup'])
+                ->get()
+                ->each(fn (MachineProcess $p) => $progress->advance($p, true));
 
             if ($this->option('once')) {
                 break;
