@@ -12,7 +12,8 @@ class GoogleAuthService {
   GoogleAuthService._();
 
   static const String _clientId =
-      String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+      String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID',
+          defaultValue: '607269494243-eno14rjdvak1gqadahhb6i2l2er60lf6.apps.googleusercontent.com');
 
   static Future<void>? _initFuture;
 

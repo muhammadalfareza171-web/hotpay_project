@@ -52,11 +52,9 @@ class ApiService {
 
   static String get defaultBaseUrl {
     if (_definedBaseUrl.isNotEmpty) return _definedBaseUrl;
-    if (kIsWeb) return 'http://localhost:8000/api';
-    try {
-      if (Platform.isAndroid) return 'http://localhost:8000/api'; // emulator Android
-    } catch (_) {}
-    return 'http://127.0.0.1:8000/api';
+    // IP laptop yang menjalankan server; dipakai HP fisik, emulator, dan Chrome.
+    // Ganti di sini bila IP laptop berubah (cek dengan `ipconfig`).
+    return 'http://192.168.1.2:8000/api';
   }
 
   static String _baseUrl = '';
