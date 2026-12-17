@@ -125,8 +125,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final errors = result['errors'];
       final accountCreated = errors is Map && errors['account_created'] == true;
       if (result['success'] == true || accountCreated || result['status'] == 429) {
+        final data = result['data'];
+        final otpMap = data is Map ? data['otp'] : null;
+        final debugOtp = otpMap is Map ? otpMap['debug_otp']?.toString() : null;
         Navigator.pushNamed(context, '/otp', arguments: phone);
-        if (result['success'] != true) showAuthSnack(context, result['message'] ?? 'Kode OTP belum terkirim.');
+        if (result['success'] != true) {
+          showAuthSnack(context, result['message'] ?? 'Kode OTP belum terkirim.');
+        } else if (debugOtp != null && debugOtp.isNotEmpty) {
+          showAuthSnack(context, 'Mode lokal (tanpa Fonnte) — Kode OTP Anda: $debugOtp');
+        }
       } else {
         showAuthSnack(context, result['message'] ?? 'Registrasi gagal.');
       }

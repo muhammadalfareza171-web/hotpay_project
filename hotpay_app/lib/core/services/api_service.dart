@@ -52,9 +52,16 @@ class ApiService {
 
   static String get defaultBaseUrl {
     if (_definedBaseUrl.isNotEmpty) return _definedBaseUrl;
-    // IP laptop yang menjalankan server; dipakai HP fisik, emulator, dan Chrome.
-    // Ganti di sini bila IP laptop berubah (cek dengan `ipconfig`).
-    return 'http://192.168.1.2:8000/api';
+    if (kIsWeb) return 'http://127.0.0.1:8000/api';
+    try {
+      if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+        return 'http://127.0.0.1:8000/api';
+      }
+    } catch (_) {}
+    // IP Wi-Fi laptop yang menjalankan server; dipakai HP fisik & emulator Android.
+    // Ganti di sini bila IP laptop berubah (cek dengan `ipconfig`), atau pakai:
+    //   flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api (emulator)
+    return 'http://192.168.100.8:8000/api';
   }
 
   static String _baseUrl = '';

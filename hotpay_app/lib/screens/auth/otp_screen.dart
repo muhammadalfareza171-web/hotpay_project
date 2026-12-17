@@ -111,7 +111,14 @@ class _OtpScreenState extends State<OtpScreen>
       _activeDigit = 0;
     });
     _startTimer();
-    showAuthSnack(context, 'Jika nomor valid, kode baru telah dikirim ke WhatsApp Anda');
+    final data = result['data'];
+    final debugOtp = data is Map ? data['debug_otp']?.toString() : null;
+    showAuthSnack(
+      context,
+      (debugOtp != null && debugOtp.isNotEmpty)
+          ? 'Mode lokal (tanpa Fonnte) — Kode OTP Anda: $debugOtp'
+          : 'Jika nomor valid, kode baru telah dikirim ke WhatsApp Anda',
+    );
   }
 
   void _onKeyPress(String val) {

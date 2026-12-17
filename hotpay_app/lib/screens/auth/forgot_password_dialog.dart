@@ -114,6 +114,11 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     _otpController.clear();
     setState(() => _step = 2);
     _startTimer();
+    final data = res['data'];
+    final debugOtp = data is Map ? data['debug_otp']?.toString() : null;
+    if (debugOtp != null && debugOtp.isNotEmpty) {
+      showAuthSnack(context, 'Mode lokal (tanpa Fonnte) — Kode OTP Anda: $debugOtp');
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _otpFocus.requestFocus();
     });
@@ -136,7 +141,14 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     _otpController.clear();
     _startTimer();
     _focusOtp();
-    showAuthSnack(context, 'Jika nomor terdaftar, kode baru telah dikirim');
+    final data = res['data'];
+    final debugOtp = data is Map ? data['debug_otp']?.toString() : null;
+    showAuthSnack(
+      context,
+      (debugOtp != null && debugOtp.isNotEmpty)
+          ? 'Mode lokal (tanpa Fonnte) — Kode OTP Anda: $debugOtp'
+          : 'Jika nomor terdaftar, kode baru telah dikirim',
+    );
   }
 
   void _verifyOtp() {
