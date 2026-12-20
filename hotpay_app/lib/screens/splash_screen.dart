@@ -6,6 +6,8 @@ import '../core/utils/session.dart';
 import '../widgets/hotpay_logo.dart';
 import '../widgets/app_image.dart';
 import '../widgets/auth_widgets.dart';
+import '../widgets/press_bounce.dart';
+import '../widgets/stagger_reveal.dart';
 import 'auth/login_screen.dart';
 
 class _SplashSlide {
@@ -145,10 +147,12 @@ class _SplashScreenState extends State<SplashScreen> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        _buildHeroCard(),
+        StaggerReveal(index: 0, child: _buildHeroCard()),
         const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        StaggerReveal(
+          index: 1,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
           decoration: BoxDecoration(
             color: const Color(0xFFFEEFE6),
             borderRadius: BorderRadius.circular(20),
@@ -174,6 +178,7 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
             ],
           ),
+        ),
         ),
         const SizedBox(height: 12),
         const Text(
@@ -215,6 +220,7 @@ class _SplashScreenState extends State<SplashScreen> {
         Row(
           children: [
             _buildFeatureCard(
+              index: 2,
               icon: Icons.thermostat_rounded,
               iconBgColor: const Color(0xFFFFF2E8),
               iconColor: AppColors.primary,
@@ -223,6 +229,7 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             const SizedBox(width: 10),
             _buildFeatureCard(
+              index: 3,
               icon: Icons.bolt_rounded,
               iconBgColor: const Color(0xFFFFF2E8),
               iconColor: AppColors.primary,
@@ -231,6 +238,7 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             const SizedBox(width: 10),
             _buildFeatureCard(
+              index: 4,
               icon: Icons.clean_hands_rounded,
               iconBgColor: const Color(0xFFE3EEFF),
               iconColor: const Color(0xFF0D9488),
@@ -240,8 +248,11 @@ class _SplashScreenState extends State<SplashScreen> {
           ],
         ),
         const SizedBox(height: 18),
-        Container(
-          width: double.infinity,
+        StaggerReveal(
+          index: 5,
+          child: PressBounce(
+            child: Container(
+            width: double.infinity,
           height: 58,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
@@ -315,34 +326,41 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
             ),
           ),
+          ),
+        ),
         ),
         const SizedBox(height: 10),
-        InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: _goAsGuest,
-          child: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.manage_search_rounded,
-                  size: 18,
-                  color: Color(0xFF374151),
-                ),
-                SizedBox(width: 6),
-                Text(
-                  'Jelajahi Menu sebagai Tamu',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
+        StaggerReveal(
+          index: 6,
+          child: PressBounce(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: _goAsGuest,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.manage_search_rounded,
+                    size: 18,
                     color: Color(0xFF374151),
-                    decoration: TextDecoration.underline,
-                    decorationColor: AppColors.textLight,
                   ),
-                ),
-              ],
+                  SizedBox(width: 6),
+                  Text(
+                    'Jelajahi Menu sebagai Tamu',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF374151),
+                      decoration: TextDecoration.underline,
+                      decorationColor: AppColors.textLight,
+                    ),
+                  ),
+                ],
+              ),
             ),
+          ),
           ),
         ),
       ],
@@ -380,8 +398,8 @@ class _SplashScreenState extends State<SplashScreen> {
                       Positioned.fill(
                         child: AnimatedSwitcher(
                           duration: const Duration(milliseconds: 600),
-                          switchInCurve: Curves.easeInOut,
-                          switchOutCurve: Curves.easeInOut,
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeOutCubic,
                           layoutBuilder: (currentChild, previousChildren) {
                             return Stack(
                               fit: StackFit.expand,
@@ -419,6 +437,7 @@ class _SplashScreenState extends State<SplashScreen> {
               final isActive = index == _currentIndex;
               return AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
                 margin: const EdgeInsets.symmetric(horizontal: 2.5),
                 width: isActive ? 24 : 5,
                 height: isActive ? 4.5 : 5,
@@ -501,6 +520,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Widget _buildFeatureCard({
+    required int index,
     required IconData icon,
     required Color iconBgColor,
     required Color iconColor,
@@ -508,8 +528,10 @@ class _SplashScreenState extends State<SplashScreen> {
     required String subtitle,
   }) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+      child: StaggerReveal(
+        index: index,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
@@ -557,6 +579,7 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

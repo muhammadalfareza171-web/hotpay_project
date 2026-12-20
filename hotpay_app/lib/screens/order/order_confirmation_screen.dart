@@ -10,6 +10,7 @@ import '../../widgets/hotpay_bottom_nav.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/status_badge.dart';
+import '../../widgets/stagger_reveal.dart';
 import '../../widgets/error_notification_popup.dart';
 
 class OrderConfirmationScreen extends StatefulWidget {
@@ -68,8 +69,10 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                     const SizedBox(height: 14),
 
                     // Vending Machine Location Card
-                    Container(
-                      padding: const EdgeInsets.all(14),
+                    StaggerReveal(
+                      index: 0,
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: AppColors.surfaceSecondary.withValues(alpha: 0.5),
                         borderRadius: BorderRadius.circular(16),
@@ -134,10 +137,13 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                         ],
                       ),
                     ),
+                    ),
                     const SizedBox(height: 20),
 
                     // Section: Ringkasan Makanan
-                    Row(
+                    StaggerReveal(
+                      index: 1,
+                      child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Row(
@@ -172,11 +178,14 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                         ),
                       ],
                     ),
+                    ),
                     const SizedBox(height: 12),
 
                     // Food Item Card
-                    Container(
-                      padding: const EdgeInsets.all(14),
+                    StaggerReveal(
+                      index: 2,
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(16),
@@ -285,10 +294,13 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                         ],
                       ),
                     ),
+                    ),
                     const SizedBox(height: 20),
 
                     // Section: Metode Pembayaran
-                    Row(
+                    StaggerReveal(
+                      index: 3,
+                      child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Row(
@@ -308,10 +320,13 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                         StatusBadge.success(text: 'Otomatis Terverifikasi'),
                       ],
                     ),
+                    ),
                     const SizedBox(height: 12),
 
                     // QRIS Payment Option (Interaktif: berubah outline & warna saat dipencet)
-                    GestureDetector(
+                    StaggerReveal(
+                      index: 4,
+                      child: GestureDetector(
                       onTap: () {
                         setState(() {
                           _isQrisSelected = !_isQrisSelected;
@@ -319,6 +334,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                       },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOutCubic,
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: _isQrisSelected ? const Color(0xFFFFF9F5) : Colors.white,
@@ -436,6 +452,7 @@ class _OrderConfirmationScreenState extends State<OrderConfirmationScreen> {
                           ],
                         ),
                       ),
+                    ),
                     ),
                     const SizedBox(height: 20),
                   ],

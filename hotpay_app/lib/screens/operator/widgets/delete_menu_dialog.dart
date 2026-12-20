@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/services/api_service.dart';
+import '../../../widgets/press_bounce.dart';
 
 /// Dialog konfirmasi + panggilan API hapus menu. Mengembalikan true bila menu terhapus/dinonaktifkan.
 /// Menu yang sudah punya riwayat transaksi tidak dihapus permanen, tetapi dinonaktifkan
@@ -24,10 +25,12 @@ class DeleteMenuDialog {
         actionsAlignment: MainAxisAlignment.spaceBetween,
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          ElevatedButton(
+          PressBounce(
+            child: ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
             child: const Text('Ya, Hapus', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+          ),
           ),
         ],
       ),

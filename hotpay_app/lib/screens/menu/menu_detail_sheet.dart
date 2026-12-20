@@ -5,6 +5,7 @@ import '../../models/menu_item.dart';
 import '../../core/utils/order_session.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/login_required_dialog.dart';
+import '../../widgets/press_bounce.dart';
 
 class MenuDetailSheet extends StatefulWidget {
   final MenuItem item;
@@ -504,7 +505,8 @@ class _MenuDetailSheetState extends State<MenuDetailSheet> {
                 16,
                 16 + (bottomInset > 16 ? bottomInset : 16) + 16,
               ),
-              child: Container(
+              child: PressBounce(
+                child: Container(
                 height: 52,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
@@ -577,6 +579,7 @@ class _MenuDetailSheetState extends State<MenuDetailSheet> {
                     ),
                   ),
                 ),
+              ),
               ),
             ),
           ],

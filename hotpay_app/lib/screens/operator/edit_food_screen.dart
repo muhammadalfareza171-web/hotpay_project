@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/services/api_service.dart';
 import '../../widgets/app_image.dart';
+import '../../widgets/press_bounce.dart';
 import 'dashboard_screen.dart';
 import 'widgets/operator_chrome.dart';
 import 'revenue_screen.dart';
@@ -159,7 +160,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                         onPressed: () => CriticalStockSheet.show(context),
                       ),
                       InkWell(
-                        onTap: () => Navigator.push(context, PageRouteBuilder(pageBuilder: (c, a1, a2) => const ProfileOperatorScreen(), transitionsBuilder: (c, anim, a2, child) => SlideTransition(position: anim.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeInOut))), child: child))),
+                        onTap: () => Navigator.push(context, PageRouteBuilder(pageBuilder: (c, a1, a2) => const ProfileOperatorScreen(), transitionsBuilder: (c, anim, a2, child) => SlideTransition(position: anim.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeOutCubic))), child: child))),
                         child: const CircleAvatar(backgroundColor: Color(0xFF8D3B00), radius: 16, child: Icon(Icons.person, color: Colors.white, size: 18)),
                       ),
                     ],
@@ -359,7 +360,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                                     onTap: () => setState(() => _targetTemp = 55),
                                     child: Column(
                                       children: [
-                                        AnimatedContainer(duration: const Duration(milliseconds: 200), height: 12, decoration: BoxDecoration(color: _targetTemp >= 55 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary, borderRadius: const BorderRadius.only(topLeft: Radius.circular(6), bottomLeft: Radius.circular(6)))),
+                                        AnimatedContainer(duration: const Duration(milliseconds: 200), curve: Curves.easeOutCubic, height: 12, decoration: BoxDecoration(color: _targetTemp >= 55 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary, borderRadius: const BorderRadius.only(topLeft: Radius.circular(6), bottomLeft: Radius.circular(6)))),
                                         const SizedBox(height: 8),
                                       ],
                                     ),
@@ -371,7 +372,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                                     onTap: () => setState(() => _targetTemp = 68),
                                     child: Column(
                                       children: [
-                                        AnimatedContainer(duration: const Duration(milliseconds: 200), height: 12, decoration: BoxDecoration(color: _targetTemp >= 68 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary)),
+                                        AnimatedContainer(duration: const Duration(milliseconds: 200), curve: Curves.easeOutCubic, height: 12, decoration: BoxDecoration(color: _targetTemp >= 68 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary)),
                                         const SizedBox(height: 8),
                                       ],
                                     ),
@@ -383,7 +384,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                                     onTap: () => setState(() => _targetTemp = 85),
                                     child: Column(
                                       children: [
-                                        AnimatedContainer(duration: const Duration(milliseconds: 200), height: 12, decoration: BoxDecoration(color: _targetTemp == 85 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary, borderRadius: const BorderRadius.only(topRight: Radius.circular(6), bottomRight: Radius.circular(6)))),
+                                        AnimatedContainer(duration: const Duration(milliseconds: 200), curve: Curves.easeOutCubic, height: 12, decoration: BoxDecoration(color: _targetTemp == 85 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary, borderRadius: const BorderRadius.only(topRight: Radius.circular(6), bottomRight: Radius.circular(6)))),
                                         const SizedBox(height: 8),
                                       ],
                                     ),
@@ -423,7 +424,9 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                       const SizedBox(height: 32),
 
                       // --- TOMBOL SUBMIT ---
-                      Container(
+                      PressBounce(
+                        enabled: !_saving,
+                        child: Container(
                         width: double.infinity,
                         height: 56,
                         decoration: BoxDecoration(
@@ -446,6 +449,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                             ),
                           ),
                         ),
+                      ),
                       ),
                       const SizedBox(height: 14),
                       SizedBox(
@@ -557,6 +561,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
       borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFFFF7A00) : AppColors.surfaceSecondary,

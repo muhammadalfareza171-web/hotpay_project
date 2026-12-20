@@ -4,6 +4,7 @@ import '../../core/utils/currency_formatter.dart';
 import '../../models/menu_item.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/login_required_dialog.dart';
+import '../../widgets/press_bounce.dart';
 import 'menu_detail_sheet.dart';
 
 class OutOfStockDialog extends StatelessWidget {
@@ -329,7 +330,8 @@ class OutOfStockDialog extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               height: 52,
-              child: ElevatedButton.icon(
+              child: PressBounce(
+                child: ElevatedButton.icon(
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
                 label: const Text(
@@ -349,6 +351,7 @@ class OutOfStockDialog extends StatelessWidget {
                     borderRadius: BorderRadius.circular(26),
                   ),
                 ),
+              ),
               ),
             ),
           ],
@@ -424,7 +427,8 @@ class OutOfStockDialog extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          ElevatedButton(
+          PressBounce(
+            child: ElevatedButton(
             onPressed: () => onPickRecommendation(rec),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFE8772E),
@@ -449,6 +453,7 @@ class OutOfStockDialog extends StatelessWidget {
                 Icon(Icons.arrow_forward_rounded, size: 14),
               ],
             ),
+          ),
           ),
         ],
       ),

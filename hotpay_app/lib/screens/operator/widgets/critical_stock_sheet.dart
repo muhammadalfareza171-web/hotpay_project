@@ -4,6 +4,7 @@ import '../../../core/utils/alert_snooze.dart';
 import '../../../core/utils/food_images.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../widgets/app_image.dart';
+import '../../../widgets/press_bounce.dart';
 import 'notification_sheet.dart';
 import 'quick_restock_sheet.dart';
 import 'operator_chrome.dart';
@@ -199,7 +200,8 @@ class _CriticalStockSheetState extends State<CriticalStockSheet> {
               SizedBox(
                 width: double.infinity,
                 height: 54,
-                child: ElevatedButton(
+                child: PressBounce(
+                  child: ElevatedButton(
                   onPressed: () => _openRestock(slots),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _orange,
@@ -216,12 +218,15 @@ class _CriticalStockSheetState extends State<CriticalStockSheet> {
                     ],
                   ),
                 ),
+                ),
               ),
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
                 height: 48,
-                child: ElevatedButton.icon(
+                child: PressBounce(
+                  enabled: !_snoozing,
+                  child: ElevatedButton.icon(
                   onPressed: _snoozing ? null : _snooze,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFE6E9FF),
@@ -233,6 +238,7 @@ class _CriticalStockSheetState extends State<CriticalStockSheet> {
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.alarm, size: 18),
                   label: const Text('Tunda 15 Menit', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
                 ),
               ),
             ],

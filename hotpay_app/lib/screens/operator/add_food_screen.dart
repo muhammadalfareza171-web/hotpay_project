@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/menu_draft_store.dart';
+import '../../widgets/press_bounce.dart';
 
 class AddFoodScreen extends StatefulWidget {
   /// Bila diisi, form dibuka dengan isi draf tersebut (lanjutkan draf).
@@ -74,10 +75,12 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, 'stay'), child: const Text('Lanjut Mengisi')),
           TextButton(onPressed: () => Navigator.pop(ctx, 'discard'), child: const Text('Buang', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.w800))),
-          ElevatedButton(
+          PressBounce(
+            child: ElevatedButton(
             onPressed: () => Navigator.pop(ctx, 'draft'),
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6A13), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
             child: const Text('Simpan Draf', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+          ),
           ),
         ],
       ),
@@ -327,11 +330,13 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                               const SizedBox(height: 4),
                               const Text('Format JPG/PNG rasio 1:1, min. 600x600 px.', style: TextStyle(fontSize: 11, color: Colors.black54)),
                               const SizedBox(height: 16),
-                              ElevatedButton.icon(
+                              PressBounce(
+                                child: ElevatedButton.icon(
                                 onPressed: _pickImage,
                                 icon: const Icon(Icons.upload_file, size: 16, color: Color(0xFF8D3B00)),
                                 label: const Text('Pilih dari Galeri / Kamera', style: TextStyle(color: Color(0xFF8D3B00), fontSize: 12, fontWeight: FontWeight.bold)),
                                 style: ElevatedButton.styleFrom(backgroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: Colors.grey.shade300))),
+                              ),
                               )
                             ],
                           ),
@@ -501,6 +506,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                                       children: [
                                         AnimatedContainer(
                                           duration: const Duration(milliseconds: 200),
+                                          curve: Curves.easeOutCubic,
                                           height: 12,
                                           decoration: BoxDecoration(
                                             color: _targetTemp >= 55 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary, 
@@ -522,6 +528,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                                       children: [
                                         AnimatedContainer(
                                           duration: const Duration(milliseconds: 200),
+                                          curve: Curves.easeOutCubic,
                                           height: 12,
                                           decoration: BoxDecoration(
                                             color: _targetTemp >= 68 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary
@@ -542,6 +549,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                                       children: [
                                         AnimatedContainer(
                                           duration: const Duration(milliseconds: 200),
+                                          curve: Curves.easeOutCubic,
                                           height: 12,
                                           decoration: BoxDecoration(
                                             color: _targetTemp == 85 ? const Color(0xFFFF6B00) : AppColors.surfaceSecondary, 
@@ -761,6 +769,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
       borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFFE8EEFE) : AppColors.surfaceSecondary,

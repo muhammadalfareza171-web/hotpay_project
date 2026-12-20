@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/services/google_web_button.dart';
 import 'auth_widgets.dart';
+import 'press_bounce.dart';
 
 /// Tombol Google yang dipakai bersama oleh layar Masuk dan Daftar.
 ///
@@ -32,9 +33,11 @@ class GoogleAuthButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (kIsWeb) return _web();
 
-    return Container(
-      width: double.infinity,
-      height: height,
+    return PressBounce(
+      enabled: !loading && onTap != null,
+      child: Container(
+        width: double.infinity,
+        height: height,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AuthStyle.fieldRadius),
@@ -83,6 +86,7 @@ class GoogleAuthButton extends StatelessWidget {
                     ],
                   ),
           ),
+        ),
         ),
       ),
     );

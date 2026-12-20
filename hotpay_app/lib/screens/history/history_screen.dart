@@ -10,6 +10,8 @@ import '../../core/services/api_service.dart';
 import '../../widgets/hotpay_app_bar.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/profile_avatar.dart';
+import '../../widgets/press_bounce.dart';
+import '../../widgets/stagger_reveal.dart';
 import '../menu/menu_detail_sheet.dart';
 import '../menu/out_of_stock_dialog.dart';
 
@@ -153,16 +155,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ListenableBuilder(
-                listenable: ProfileStore.instance,
-                builder: (context, _) => _buildSummaryCard(),
+              StaggerReveal(
+                index: 0,
+                child: ListenableBuilder(
+                  listenable: ProfileStore.instance,
+                  builder: (context, _) => _buildSummaryCard(),
+                ),
               ),
               const SizedBox(height: 16),
-              _buildActiveBanner(),
+              StaggerReveal(index: 1, child: _buildActiveBanner()),
               const SizedBox(height: 18),
-              _buildSearchBar(),
+              StaggerReveal(index: 2, child: _buildSearchBar()),
               const SizedBox(height: 14),
-              _buildFilters(),
+              StaggerReveal(index: 3, child: _buildFilters()),
               const SizedBox(height: 18),
               const Text(
                 'Riwayat Pesanan',
@@ -201,7 +206,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
                 )
               else
-                ...orders.map(_buildOrderCard),
+                for (var i = 0; i < orders.length; i++)
+                  StaggerReveal(
+                    key: ValueKey('hist_${_selectedFilter}_${orders[i].orderId}_$i'),
+                    index: i + 4,
+                    child: _buildOrderCard(orders[i]),
+                  ),
             ],
           ),
         ),
@@ -482,8 +492,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
           SizedBox(
             width: double.infinity,
             height: 46,
-            child: ElevatedButton(
-              onPressed: () => Navigator.pushNamed(context, '/order-preparing'),
+            child: PressBounce(
+              child: ElevatedButton(
+                onPressed: () => Navigator.pushNamed(context, '/order-preparing'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
@@ -506,6 +517,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   Icon(Icons.arrow_forward_rounded, size: 17),
                 ],
               ),
+            ),
             ),
           ),
         ],
@@ -561,7 +573,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
             child: GestureDetector(
               onTap: () => setState(() => _selectedFilter = _filters[i]),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
@@ -855,8 +868,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
     return SizedBox(
       height: 42,
-      child: ElevatedButton(
-        onPressed: onTap,
+      child: PressBounce(
+        child: ElevatedButton(
+          onPressed: onTap,
         style: ElevatedButton.styleFrom(
           backgroundColor: background,
           foregroundColor: foreground,
@@ -872,6 +886,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ? [text, const SizedBox(width: 6), iconWidget]
               : [iconWidget, const SizedBox(width: 6), text],
         ),
+      ),
       ),
     );
   }

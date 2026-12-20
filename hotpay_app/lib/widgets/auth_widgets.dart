@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/theme/app_colors.dart';
 import 'hotpay_logo.dart';
+import 'press_bounce.dart';
 
 // =============================================================================
 // Gaya & komponen bersama untuk Login, Register, dan OTP
@@ -639,11 +640,13 @@ class AuthPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = height / 2;
-    return Opacity(
-      opacity: onTap == null ? 0.5 : 1.0,
-      child: Container(
-        width: double.infinity,
-        height: height,
+    return PressBounce(
+      enabled: !loading && onTap != null,
+      child: Opacity(
+        opacity: onTap == null ? 0.5 : 1.0,
+        child: Container(
+          width: double.infinity,
+          height: height,
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             colors: [Color(0xFFFF7A00), AppColors.primary],
@@ -696,6 +699,7 @@ class AuthPrimaryButton extends StatelessWidget {
                     ),
             ),
           ),
+        ),
         ),
       ),
     );

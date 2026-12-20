@@ -9,6 +9,7 @@ import '../../core/utils/order_session.dart';
 import '../../models/menu_item.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/hotpay_app_bar.dart';
+import '../../widgets/press_bounce.dart';
 
 class OrderPreparingScreen extends StatefulWidget {
   final MenuItem? item;
@@ -35,15 +36,17 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
   num? _currentTemp; // suhu asli dari mesin bila server mengirimnya
 
   late AnimationController _animController;
+  late Animation<double> _pulseCurve;
   late AnimationController _progressController;
+  late Animation<double> _progressCurve;
   late AnimationController _stripeController;
   bool _navigated = false;
 
   ActiveOrderData? get _order => ActiveOrder.current.value;
 
-  // Progress 0.0 - 1.0, bergerak halus mengikuti animasi
+  // Progress 0.0 - 1.0, bergerak halus dengan kurva ease-out.
   // Bar tertahan di 95% sampai server melaporkan makanan siap diambil.
-  double get _progress => _serverDone ? 1.0 : math.min(_progressController.value, 0.95);
+  double get _progress => _serverDone ? 1.0 : math.min(_progressCurve.value, 0.95);
 
   @override
   void initState() {
@@ -53,6 +56,11 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
+    _pulseCurve = CurvedAnimation(
+      parent: _animController,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeOutCubic,
+    );
 
     // Strip oranye di progress bar yang terus bergerak maju (efek loading)
     _stripeController = AnimationController(
@@ -63,6 +71,10 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
     _progressController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: _totalSeconds),
+    );
+    _progressCurve = CurvedAnimation(
+      parent: _progressController,
+      curve: Curves.easeOutCubic,
     );
 
     // Dibuka langsung dengan item tapi belum tercatat sebagai pesanan aktif
@@ -460,7 +472,8 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
 
   Widget _statusCardContent() {
     final percent = (_progress * 100).floor();
-    final remaining = (_totalSeconds * (1 - _progress)).ceil();
+    final timeProgress = _serverDone ? 1.0 : math.min(_progressController.value, 0.95);
+    final remaining = (_totalSeconds * (1 - timeProgress)).ceil();
     final finished = _progress >= 1.0;
 
     return Container(
@@ -502,9 +515,9 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
               children: [
                 // Ikon uap panas (berdenyut)
                 AnimatedBuilder(
-                  animation: _animController,
+                  animation: _pulseCurve,
                   builder: (context, _) {
-                    final o = 0.6 + _animController.value * 0.4;
+                    final o = 0.6 + _pulseCurve.value * 0.4;
                     return Opacity(
                       opacity: o,
                       child: const Row(
@@ -780,7 +793,8 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
     required IconData icon,
     required VoidCallback onTap,
   }) {
-    return Material(
+    return PressBounce(
+      child: Material(
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -817,6 +831,7 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
             ],
           ),
         ),
+      ),
       ),
     );
   }

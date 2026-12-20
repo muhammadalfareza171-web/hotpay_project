@@ -103,7 +103,7 @@ class OperatorAppBar extends StatelessWidget implements PreferredSizeWidget {
                         pageBuilder: (context, animation, secondaryAnimation) => const ProfileOperatorScreen(),
                         transitionsBuilder: (context, animation, secondaryAnimation, child) => SlideTransition(
                           position: animation.drive(
-                            Tween(begin: const Offset(1, 0), end: Offset.zero).chain(CurveTween(curve: Curves.easeInOut)),
+                            Tween(begin: const Offset(1, 0), end: Offset.zero).chain(CurveTween(curve: Curves.easeOutCubic)),
                           ),
                           child: child,
                         ),

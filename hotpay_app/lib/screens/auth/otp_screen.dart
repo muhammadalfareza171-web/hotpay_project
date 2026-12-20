@@ -401,6 +401,7 @@ class _OtpScreenState extends State<OtpScreen>
               onTap: () => _onSelectBox(index),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
                 width: 52,
                 height: 52,
                 margin: const EdgeInsets.symmetric(horizontal: 6),

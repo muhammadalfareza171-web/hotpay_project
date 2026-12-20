@@ -6,6 +6,7 @@ import '../../core/utils/session.dart';
 import '../../core/services/api_service.dart';
 import '../../widgets/hotpay_app_bar.dart';
 import '../../widgets/login_required_dialog.dart';
+import '../../widgets/stagger_reveal.dart';
 import 'edit_profile_dialog.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -67,32 +68,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Kartu profil ikut berubah saat data diedit.
-                    ListenableBuilder(
-                      listenable: _store,
-                      builder: (context, _) => _buildProfileCard(),
+                    StaggerReveal(
+                      index: 0,
+                      child: ListenableBuilder(
+                        listenable: _store,
+                        builder: (context, _) => _buildProfileCard(),
+                      ),
                     ),
                     const SizedBox(height: 26),
 
-                    _sectionLabel('PENGATURAN & KEAMANAN'),
-                    const SizedBox(height: 10),
-                    _buildMenuTile(
-                      icon: Icons.badge_outlined,
-                      title: 'Informasi Pribadi & Edit Profil',
-                      subtitle: 'Kelola nama, email, dan tanggal lahir',
-                      onTap: _openEditProfile,
+                    StaggerReveal(
+                      index: 1,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _sectionLabel('PENGATURAN & KEAMANAN'),
+                          const SizedBox(height: 10),
+                          _buildMenuTile(
+                            icon: Icons.badge_outlined,
+                            title: 'Informasi Pribadi & Edit Profil',
+                            subtitle: 'Kelola nama, email, dan tanggal lahir',
+                            onTap: _openEditProfile,
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 26),
 
-                    _sectionLabel('BANTUAN & LAYANAN'),
-                    const SizedBox(height: 10),
-                    _buildMenuTile(
-                      icon: Icons.quiz_outlined,
-                      title: 'Pusat Bantuan Kios & FAQ Dispensing',
-                      subtitle: 'Panduan pengambilan makanan cepat',
-                      onTap: () {
-                        if (!LoginRequiredDialog.guard(context)) return;
-                        Navigator.pushNamed(context, '/help');
-                      },
+                    StaggerReveal(
+                      index: 2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _sectionLabel('BANTUAN & LAYANAN'),
+                          const SizedBox(height: 10),
+                          _buildMenuTile(
+                            icon: Icons.quiz_outlined,
+                            title: 'Pusat Bantuan Kios & FAQ Dispensing',
+                            subtitle: 'Panduan pengambilan makanan cepat',
+                            onTap: () {
+                              if (!LoginRequiredDialog.guard(context)) return;
+                              Navigator.pushNamed(context, '/help');
+                            },
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

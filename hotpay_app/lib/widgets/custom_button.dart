@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_text_styles.dart';
+import 'press_bounce.dart';
 
 enum ButtonType { primary, secondary, outline, danger }
 
@@ -109,9 +110,11 @@ class CustomButton extends StatelessWidget {
       ],
     );
 
-    return Container(
-      width: isFullWidth ? double.infinity : null,
-      height: height,
+    return PressBounce(
+      enabled: !isLoading && onPressed != null,
+      child: Container(
+        width: isFullWidth ? double.infinity : null,
+        height: height,
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(borderRadius),
@@ -141,6 +144,7 @@ class CustomButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

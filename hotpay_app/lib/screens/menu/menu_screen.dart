@@ -8,6 +8,8 @@ import '../../widgets/hotpay_app_bar.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/status_badge.dart';
 import '../../widgets/kiosk_status_card.dart';
+import '../../widgets/press_bounce.dart';
+import '../../widgets/stagger_reveal.dart';
 import 'menu_detail_sheet.dart';
 import 'out_of_stock_dialog.dart';
 
@@ -130,53 +132,58 @@ class _MenuScreenState extends State<MenuScreen> {
                     const SizedBox(height: 16),
 
                     // Orange Promo Card
-                    _buildPromoCard(),
+                    StaggerReveal(index: 0, child: _buildPromoCard()),
                     const SizedBox(height: 20),
 
                     // Section Header: Pilihan Menu & Real-time Stok
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryLight,
-                                borderRadius: BorderRadius.circular(8),
+                    StaggerReveal(
+                      index: 1,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: AppColors.primaryLight,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.restaurant_menu_rounded,
+                                  color: AppColors.primary,
+                                  size: 16,
+                                ),
                               ),
-                              child: const Icon(
-                                Icons.restaurant_menu_rounded,
-                                color: AppColors.primary,
-                                size: 16,
+                              const SizedBox(width: 8),
+                              const Text(
+                                'Pilihan Menu',
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.textPrimary,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'Pilihan Menu',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const Text(
-                          'Real-time Stok',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
+                            ],
                           ),
-                        ),
-                      ],
+                          const Text(
+                            'Real-time Stok',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 12),
 
                     // Category Filter Chips
-                    SingleChildScrollView(
+                    StaggerReveal(
+                      index: 2,
+                      child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: _categories.map((cat) {
@@ -220,6 +227,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           );
                         }).toList(),
                       ),
+                    ),
                     ),
                     const SizedBox(height: 14),
                   ],
@@ -273,7 +281,11 @@ class _MenuScreenState extends State<MenuScreen> {
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
                       final item = _filteredItems[index];
-                      return _buildFoodCard(item);
+                      return StaggerReveal(
+                        key: ValueKey('menu_${_selectedCategory}_${item.id}'),
+                        index: index + 3,
+                        child: _buildFoodCard(item),
+                      );
                     },
                     childCount: _filteredItems.length,
                   ),
@@ -533,7 +545,8 @@ class _MenuScreenState extends State<MenuScreen> {
                       if (available)
                         SizedBox(
                           height: 40,
-                          child: ElevatedButton(
+                          child: PressBounce(
+                            child: ElevatedButton(
                             onPressed: () => _onOrderTapped(item),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFFE8772E),
@@ -563,6 +576,7 @@ class _MenuScreenState extends State<MenuScreen> {
                                 ),
                               ],
                             ),
+                          ),
                           ),
                         )
                       else

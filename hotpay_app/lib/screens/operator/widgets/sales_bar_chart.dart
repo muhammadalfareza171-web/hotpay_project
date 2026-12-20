@@ -249,8 +249,9 @@ class _ChartPainter extends CustomPainter {
     double emph(int i) => i == cur ? selT : (i == prev ? 1 - selT : 0.0);
     final dimAmt = cur != null ? selT : (prev != null ? 1 - selT : 0.0);
 
-    // tooltip otomatis (batang berjalan) memudar saat pengguna memilih batang lain
-    final autoE = tip.value * (cur != null ? (1 - selT) : (prev != null ? selT : 1.0));
+    // tooltip otomatis (batang berjalan) memudar saat pengguna memilih batang lain (ease-out)
+    final tipT = Curves.easeOutCubic.transform(tip.value);
+    final autoE = tipT * (cur != null ? (1 - selT) : (prev != null ? selT : 1.0));
 
     final tops = List<double>.filled(n, baseY);
 
@@ -322,7 +323,7 @@ class _ChartPainter extends CustomPainter {
     // kilau yang menyapu semua batang secara berkala (jeda di akhir siklus)
     final sweepT = (loopT / 0.55).clamp(0.0, 1.0).toDouble();
     final sweepOn = grow.value > 0.85 && loopT < 0.55;
-    final bandX = -50 + Curves.easeInOut.transform(sweepT) * (size.width + 100);
+    final bandX = -50 + Curves.easeOutCubic.transform(sweepT) * (size.width + 100);
 
     for (var i = 0; i < n; i++) {
       final cx = slot * i + slot / 2;
@@ -339,9 +340,11 @@ class _ChartPainter extends CustomPainter {
         Paint()..color = const Color(0xFFF1F2FD).withValues(alpha: alpha),
       );
 
-      // animasi tumbuh berurutan + memantul halus
-      final local = ((grow.value - i * (0.45 / n)) / 0.55).clamp(0.0, 1.0).toDouble();
-      final g = Curves.easeOutBack.transform(local);
+      // animasi tumbuh berurutan dengan jeda stagger 50ms per batang & kurva ease-out
+      final stagger = math.min(50.0 / 1200.0, 0.45 / n);
+      final span = (1.0 - stagger * (n - 1)).clamp(0.45, 1.0);
+      final local = ((grow.value - i * stagger) / span).clamp(0.0, 1.0).toDouble();
+      final g = Curves.easeOutCubic.transform(local);
 
       if (values[i] <= 0) {
         // nilai 0: kapsul kecil di dasar
