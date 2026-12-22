@@ -358,6 +358,7 @@ class _GoogleAuthDialogState extends State<GoogleAuthDialog> {
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: _rowBg,
@@ -482,6 +483,7 @@ class _GoogleAuthDialogState extends State<GoogleAuthDialog> {
   Widget _radio(bool selected) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
       width: 22,
       height: 22,
       decoration: BoxDecoration(

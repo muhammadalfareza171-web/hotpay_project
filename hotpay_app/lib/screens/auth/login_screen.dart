@@ -5,6 +5,7 @@ import '../../core/utils/session.dart';
 import '../../core/utils/operator_session.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/google_login_section.dart';
+import '../../widgets/stagger_reveal.dart';
 import '../../core/services/api_service.dart';
 import 'forgot_password_dialog.dart';
 import 'register_screen.dart';
@@ -124,11 +125,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
                 child: Column(
                   children: [
-                    const AuthHeading(
-                      dark: 'Sajian Hangat,',
-                      accent: 'Siap 3 Menit!',
-                      subtitle:
-                          'Nikmati hidangan langsung\ndari vending machine pintar terdekat.',
+                    StaggerReveal(
+                      index: 0,
+                      child: const AuthHeading(
+                        dark: 'Sajian Hangat,',
+                        accent: 'Siap 3 Menit!',
+                        subtitle:
+                            'Nikmati hidangan langsung\ndari vending machine pintar terdekat.',
+                      ),
                     ),
                     const SizedBox(height: 20),
                     AuthCard(
@@ -147,9 +151,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    const GoogleLoginSection(label: 'ATAU MASUK DENGAN'),
+                    const StaggerReveal(
+                      index: 1,
+                      child: GoogleLoginSection(label: 'ATAU MASUK DENGAN'),
+                    ),
                     const SizedBox(height: 14),
-                    _buildGuestButton(),
+                    StaggerReveal(index: 2, child: _buildGuestButton()),
                   ],
                 ),
               ),

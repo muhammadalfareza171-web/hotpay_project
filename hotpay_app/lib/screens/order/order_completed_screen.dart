@@ -9,6 +9,7 @@ import '../../models/menu_item.dart';
 import '../../widgets/hotpay_app_bar.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/custom_button.dart';
+import '../../widgets/stagger_reveal.dart';
 
 class OrderCompletedScreen extends StatelessWidget {
   final MenuItem? item;
@@ -32,52 +33,61 @@ class OrderCompletedScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Large Green Check Circle
-              Container(
-                width: 64,
-                height: 64,
-                decoration: const BoxDecoration(
-                  color: AppColors.success,
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.check_rounded,
-                    color: Colors.white,
-                    size: 40,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
+              // Large Green Check Circle + Title
+              StaggerReveal(
+                index: 0,
+                child: Column(
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: const BoxDecoration(
+                        color: AppColors.success,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Center(
+                        child: Icon(
+                          Icons.check_rounded,
+                          color: Colors.white,
+                          size: 40,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
 
-              // Title
-              const Text(
-                'PESANAN SELESAI',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.textPrimary,
-                  letterSpacing: 0.5,
-                ),
-              ),
-              const SizedBox(height: 6),
+                    // Title
+                    const Text(
+                      'PESANAN SELESAI',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.textPrimary,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
 
-              // Subtitle
-              const Text(
-                'Makanan hangat kamu sudah keluar! Silakan santap selagi hangat dan nikmati harimu.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: Colors.black,
-                  height: 1.4,
+                    // Subtitle
+                    const Text(
+                      'Makanan hangat kamu sudah keluar! Silakan santap selagi hangat dan nikmati harimu.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: Colors.black,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 18),
 
               // Prepared Food Card with 85°C badge
-              Container(
-                width: double.infinity,
-                height: 160,
+              StaggerReveal(
+                index: 1,
+                child: Container(
+                  width: double.infinity,
+                  height: 160,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: AppColors.softShadow,
@@ -121,11 +131,14 @@ class OrderCompletedScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              ),
               const SizedBox(height: 16),
 
               // Pickup Instruction Banner (Peach)
-              Container(
-                width: double.infinity,
+              StaggerReveal(
+                index: 2,
+                child: Container(
+                  width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFF2E8),
@@ -188,11 +201,14 @@ class OrderCompletedScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              ),
               const SizedBox(height: 16),
 
               // Transaction Proof Card
-              Container(
-                width: double.infinity,
+              StaggerReveal(
+                index: 3,
+                child: Container(
+                  width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -268,10 +284,13 @@ class OrderCompletedScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              ),
               const SizedBox(height: 20),
 
               // Selesai Button
-              CustomButton(
+              StaggerReveal(
+                index: 4,
+                child: CustomButton(
                 text: 'SELESAI ✓',
                 onPressed: () {
                   final code = OrderSession.orderCode;
@@ -281,6 +300,7 @@ class OrderCompletedScreen extends StatelessWidget {
                   ActiveOrder.clear(); // pesanan aktif selesai
                   Navigator.pushNamedAndRemoveUntil(context, '/main', (route) => false);
                 },
+              ),
               ),
               const SizedBox(height: 14),
 

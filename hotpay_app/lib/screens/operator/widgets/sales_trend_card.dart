@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../widgets/press_bounce.dart';
 import 'operator_chrome.dart';
 import 'sales_bar_chart.dart';
 
@@ -126,6 +127,8 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
                     const Text('Tren Penjualan', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 250),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeOutCubic,
                       child: Text(d['title'] as String, key: ValueKey(d['title']), style: const TextStyle(fontSize: 11, color: OpColors.brownText)),
                     ),
                   ],
@@ -189,6 +192,7 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 380),
             switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeOutCubic,
             transitionBuilder: (child, anim) => FadeTransition(
               opacity: anim,
               child: SlideTransition(position: Tween<Offset>(begin: const Offset(0.04, 0), end: Offset.zero).animate(anim), child: child),
@@ -269,6 +273,7 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
         decoration: BoxDecoration(color: selected ? OpColors.navy : Colors.transparent, borderRadius: BorderRadius.circular(20)),
         child: AnimatedDefaultTextStyle(
           duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
           style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: selected ? Colors.white : OpColors.brownText),
           child: Text(title),
         ),
@@ -380,12 +385,15 @@ class _TargetEditorState extends State<_TargetEditor> {
       subtitle: 'Garis target di grafik mengikuti angka ini',
       footer: SizedBox(
         height: 50,
-        child: ElevatedButton(
+        child: PressBounce(
+          enabled: !(_loading || _saving),
+          child: ElevatedButton(
           onPressed: (_loading || _saving) ? null : _save,
           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6A13), disabledBackgroundColor: const Color(0xFFFFB38A), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
           child: _saving
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
               : const Text('Simpan Target', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+        ),
         ),
       ),
       child: _loading

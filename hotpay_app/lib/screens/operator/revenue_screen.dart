@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/operator_theme.dart';
 import '../../core/utils/food_images.dart';
 import '../../widgets/app_image.dart';
+import '../../widgets/press_bounce.dart';
 import 'dashboard_screen.dart';
 import 'inventory_screen.dart';
 import 'operator_orders_screen.dart';
@@ -259,7 +260,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
                   PageRouteBuilder(
                     pageBuilder: (c, a1, a2) => const ProfileOperatorScreen(),
                     transitionsBuilder: (c, anim, a2, child) => SlideTransition(
-                      position: anim.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeInOut))),
+                      position: anim.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeOutCubic))),
                       child: child,
                     ),
                   ),
@@ -596,6 +597,8 @@ class _RevenueScreenState extends State<RevenueScreen> {
           const SizedBox(height: 14),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 250),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeOutCubic,
             child: Container(
               key: ValueKey(_exportFormat),
               width: double.infinity,
@@ -625,7 +628,9 @@ class _RevenueScreenState extends State<RevenueScreen> {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [BoxShadow(color: const Color(0xFFFF6A13).withValues(alpha: _exporting ? 0.12 : 0.32), blurRadius: 16, offset: const Offset(0, 7))],
             ),
-            child: ElevatedButton(
+            child: PressBounce(
+              enabled: !_exporting,
+              child: ElevatedButton(
               onPressed: _exporting ? null : _exportReport,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFFF6A13),
@@ -636,6 +641,8 @@ class _RevenueScreenState extends State<RevenueScreen> {
               ),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeOutCubic,
                 child: _exporting
                     ? const SizedBox(key: ValueKey('busy'), width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
                     : Row(
@@ -651,6 +658,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
                         ],
                       ),
               ),
+            ),
             ),
           ),
         ],
@@ -669,6 +677,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
         borderRadius: BorderRadius.circular(12),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
             color: selected ? const Color(0xFFE3F8EC) : const Color(0xFFF1F2FD),
@@ -698,6 +707,7 @@ class _RevenueScreenState extends State<RevenueScreen> {
       borderRadius: BorderRadius.circular(12),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(vertical: 13),
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFFFFE6D0) : const Color(0xFFF1F2FD),
@@ -709,6 +719,8 @@ class _RevenueScreenState extends State<RevenueScreen> {
           children: [
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeOutCubic,
               child: Icon(
                 isSelected ? Icons.check_circle_outline_rounded : (_periodIcons[label] ?? Icons.calendar_today_outlined),
                 key: ValueKey(isSelected),
@@ -749,17 +761,20 @@ class _LiveDotState extends State<_LiveDot> with SingleTickerProviderStateMixin 
       height: 12,
       child: AnimatedBuilder(
         animation: _c,
-        builder: (context, _) => Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: 6 + 6 * _c.value,
-              height: 6 + 6 * _c.value,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF00C853).withValues(alpha: 0.35 * (1 - _c.value))),
-            ),
-            Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF00C853), shape: BoxShape.circle)),
-          ],
-        ),
+        builder: (context, _) {
+          final t = Curves.easeOutCubic.transform(_c.value);
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
+                width: 6 + 6 * t,
+                height: 6 + 6 * t,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF00C853).withValues(alpha: 0.35 * (1 - t))),
+              ),
+              Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF00C853), shape: BoxShape.circle)),
+            ],
+          );
+        },
       ),
     );
   }

@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/alert_snooze.dart';
 import '../../core/utils/food_images.dart';
 import '../../widgets/app_image.dart';
+import '../../widgets/press_bounce.dart';
 import 'inventory_screen.dart';
 import 'operator_orders_screen.dart';
 import 'revenue_screen.dart';
@@ -12,6 +13,7 @@ import 'widgets/critical_stock_sheet.dart';
 import 'widgets/quick_restock_sheet.dart';
 import 'widgets/sales_trend_card.dart';
 import 'widgets/operator_chrome.dart';
+import 'widgets/op_reveal.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -248,17 +250,17 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildGreeting(),
+              OpReveal(index: 0, child: _buildGreeting()),
               const SizedBox(height: 16),
-              _buildMachineStatusCard(),
+              OpReveal(index: 1, child: _buildMachineStatusCard()),
               const SizedBox(height: 14),
               _buildStatGrid(),
               const SizedBox(height: 14),
               if (_alerts.isNotEmpty && !AlertSnooze.isActive) ...[
-                _buildAlertBanner(),
+                OpReveal(index: 6, child: _buildAlertBanner()),
                 const SizedBox(height: 14),
               ],
-              SalesTrendCard(trends: _dashData?['trends'], loading: _loading, onTargetsChanged: _load),
+              OpReveal(index: 7, child: SalesTrendCard(trends: _dashData?['trends'], loading: _loading, onTargetsChanged: _load)),
               const SizedBox(height: 22),
               _buildSoldTodaySection(),
             ],
@@ -493,21 +495,33 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       mainAxisSpacing: 12,
       childAspectRatio: 1.75,
       children: [
-        _statCard('Pendapatan Hari Ini', Icons.payments_outlined, const Color(0xFFFFE0D0), const Color(0xFFC2410C),
-            [TextSpan(text: _rp((_summary['revenue_today'] as num?) ?? 0), style: big)],
-            onTap: () => _goTo(const RevenueScreen())),
-        _statCard('Total Transaksi', Icons.receipt_long_outlined, const Color(0xFFDCE4FF), OpColors.navy,
-            [TextSpan(text: '${_summary['total_transactions'] ?? 0}', style: big), const TextSpan(text: ' Trx', style: unit)],
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OperatorOrdersScreen())).then((_) => _load())),
-        _statCard('Stok Tersisa', Icons.archive_outlined, const Color(0xFFDCE4FF), OpColors.navy, [
-          TextSpan(text: '${_summary['stock_remaining'] ?? 0}', style: big),
-          TextSpan(text: '/${_summary['stock_total'] ?? 0}', style: big.copyWith(fontWeight: FontWeight.w500, color: OpColors.brownText)),
-          const TextSpan(text: ' Porsi', style: unit),
-        ], onTap: () => _goTo(const InventoryScreen())),
-        _statCard('Terlaris Hari ini', Icons.lunch_dining_outlined, const Color(0xFFB8F5DC), OpColors.mintText, [
-          TextSpan(text: (top == null || top.isEmpty) ? '-' : top, style: big.copyWith(fontSize: 19)),
-          if (topSold != null) TextSpan(text: ' /${topSold.round()} Porsi', style: unit.copyWith(fontSize: 10.5)),
-        ], onTap: () => _goTo(const RevenueScreen())),
+        OpReveal(
+          index: 2,
+          child: _statCard('Pendapatan Hari Ini', Icons.payments_outlined, const Color(0xFFFFE0D0), const Color(0xFFC2410C),
+              [TextSpan(text: _rp((_summary['revenue_today'] as num?) ?? 0), style: big)],
+              onTap: () => _goTo(const RevenueScreen())),
+        ),
+        OpReveal(
+          index: 3,
+          child: _statCard('Total Transaksi', Icons.receipt_long_outlined, const Color(0xFFDCE4FF), OpColors.navy,
+              [TextSpan(text: '${_summary['total_transactions'] ?? 0}', style: big), const TextSpan(text: ' Trx', style: unit)],
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OperatorOrdersScreen())).then((_) => _load())),
+        ),
+        OpReveal(
+          index: 4,
+          child: _statCard('Stok Tersisa', Icons.archive_outlined, const Color(0xFFDCE4FF), OpColors.navy, [
+            TextSpan(text: '${_summary['stock_remaining'] ?? 0}', style: big),
+            TextSpan(text: '/${_summary['stock_total'] ?? 0}', style: big.copyWith(fontWeight: FontWeight.w500, color: OpColors.brownText)),
+            const TextSpan(text: ' Porsi', style: unit),
+          ], onTap: () => _goTo(const InventoryScreen())),
+        ),
+        OpReveal(
+          index: 5,
+          child: _statCard('Terlaris Hari ini', Icons.lunch_dining_outlined, const Color(0xFFB8F5DC), OpColors.mintText, [
+            TextSpan(text: (top == null || top.isEmpty) ? '-' : top, style: big.copyWith(fontSize: 19)),
+            if (topSold != null) TextSpan(text: ' /${topSold.round()} Porsi', style: unit.copyWith(fontSize: 10.5)),
+          ], onTap: () => _goTo(const RevenueScreen())),
+        ),
       ],
     );
   }
@@ -593,7 +607,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             ),
           ),
           const SizedBox(width: 8),
-          ElevatedButton(
+          PressBounce(
+            child: ElevatedButton(
             onPressed: () => _goTo(const InventoryScreen()), // redirect ke tab Stok (tengah)
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF2E1708),
@@ -602,6 +617,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
             ),
             child: const Text('Lihat Stok', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          ),
           ),
         ],
       ),
@@ -648,7 +664,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             child: Center(child: Text('Belum ada menu terpasang di mesin.', style: TextStyle(color: Colors.black54))),
           )
         else
-          ..._soldToday.map(_buildFoodItem),
+          ..._soldToday.asMap().entries.map((e) => OpReveal(index: e.key + 8, child: _buildFoodItem(e.value))),
       ],
     );
   }

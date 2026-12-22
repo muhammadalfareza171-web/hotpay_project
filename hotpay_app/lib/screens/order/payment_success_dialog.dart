@@ -5,6 +5,7 @@ import '../../core/utils/currency_formatter.dart';
 import '../../core/utils/order_session.dart';
 import '../../models/menu_item.dart';
 import '../../widgets/app_image.dart';
+import '../../widgets/press_bounce.dart';
 
 /// Modal Pop Up Dialog "Pembayaran Berhasil"
 class PaymentSuccessDialog extends StatelessWidget {
@@ -200,7 +201,8 @@ class PaymentSuccessDialog extends StatelessWidget {
             // Tombol Utama: Ke Halaman Memasak
             SizedBox(
               width: double.infinity,
-              child: ElevatedButton(
+              child: PressBounce(
+                child: ElevatedButton(
                 onPressed: () {
                   Navigator.pop(context);
                   Navigator.pushReplacementNamed(
@@ -225,6 +227,7 @@ class PaymentSuccessDialog extends StatelessWidget {
                     color: Colors.white,
                   ),
                 ),
+              ),
               ),
             ),
             const SizedBox(height: 8),

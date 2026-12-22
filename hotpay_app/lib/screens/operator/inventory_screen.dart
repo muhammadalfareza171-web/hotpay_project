@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme/operator_theme.dart';
 import '../../widgets/app_image.dart';
+import '../../widgets/press_bounce.dart';
 import 'dashboard_screen.dart';
 import 'widgets/operator_chrome.dart';
 import 'widgets/op_reveal.dart';
@@ -145,7 +146,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                         onPressed: () => CriticalStockSheet.show(context, onChanged: _load),
                       ),
                       InkWell(
-                        onTap: () => Navigator.push(context, PageRouteBuilder(pageBuilder: (c, a1, a2) => const ProfileOperatorScreen(), transitionsBuilder: (c, anim, a2, child) => SlideTransition(position: anim.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeInOut))), child: child))),
+                        onTap: () => Navigator.push(context, PageRouteBuilder(pageBuilder: (c, a1, a2) => const ProfileOperatorScreen(), transitionsBuilder: (c, anim, a2, child) => SlideTransition(position: anim.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeOutCubic))), child: child))),
                         child: const CircleAvatar(backgroundColor: Color(0xFF8D3B00), radius: 16, child: Icon(Icons.person, color: Colors.white, size: 18)),
                       ),
                     ],
@@ -191,21 +192,26 @@ class _InventoryScreenState extends State<InventoryScreen> {
                             GridView.count(
                               crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 14, mainAxisSpacing: 14, childAspectRatio: 1.52,
                               children: [
-                                _buildStatCard('Total Varian', '${_loading || _inv == null ? _i(_stats['total_variants']) : _menuCount}', ' Menu', Icons.restaurant, const Color(0xFFFFE9DA), const Color(0xFFD84315), Colors.white),
-                                _buildStatCard('Total Stok', '${_i(_stats['total_stock'])}', ' / ${_i(_stats['max_stock'])} porsi', Icons.inventory_2_outlined, const Color(0xFFE3E8FC), const Color(0xFF1E293B), Colors.white),
-                                _buildStatCard('Hampir Habis', '${_i(_stats['almost_empty'])}', ' Varian', Icons.warning_amber_rounded, const Color(0xFFFFDDCF), const Color(0xFFC2410C), const Color(0xFFFFEBE4), isAlert: true),
-                                _buildStatCard('Habis Kosong', '${_i(_stats['out_of_stock'])}', ' Slot Kosong', Icons.shopping_cart_outlined, const Color(0xFFFFD6D6), const Color(0xFFC62828), const Color(0xFFFFE7E7), isAlert: true, isDanger: true),
+                                OpReveal(index: 0, child: _buildStatCard('Total Varian', '${_loading || _inv == null ? _i(_stats['total_variants']) : _menuCount}', ' Menu', Icons.restaurant, const Color(0xFFFFE9DA), const Color(0xFFD84315), Colors.white)),
+                                OpReveal(index: 1, child: _buildStatCard('Total Stok', '${_i(_stats['total_stock'])}', ' / ${_i(_stats['max_stock'])} porsi', Icons.inventory_2_outlined, const Color(0xFFE3E8FC), const Color(0xFF1E293B), Colors.white)),
+                                OpReveal(index: 2, child: _buildStatCard('Hampir Habis', '${_i(_stats['almost_empty'])}', ' Varian', Icons.warning_amber_rounded, const Color(0xFFFFDDCF), const Color(0xFFC2410C), const Color(0xFFFFEBE4), isAlert: true)),
+                                OpReveal(index: 3, child: _buildStatCard('Habis Kosong', '${_i(_stats['out_of_stock'])}', ' Slot Kosong', Icons.shopping_cart_outlined, const Color(0xFFFFD6D6), const Color(0xFFC62828), const Color(0xFFFFE7E7), isAlert: true, isDanger: true)),
                               ],
                             ),
                             const SizedBox(height: 24),
-                            ElevatedButton(
-                              onPressed: () {
-                                Navigator.push(context, PageRouteBuilder(pageBuilder: (context, animation, secondaryAnimation) => const AddFoodScreen(), transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                                  return SlideTransition(position: animation.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeInOut))), child: child);
-                                })).then((_) => _load());
-                              },
-                              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C3545), shadowColor: const Color(0xFF2C3545), minimumSize: const Size(double.infinity, 56), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), elevation: 4),
-                              child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.add_circle_outline, color: Colors.white, size: 20), SizedBox(width: 8), Text('+ Tambah Makanan Baru', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800))]),
+                            OpReveal(
+                              index: 4,
+                              child: PressBounce(
+                                child: ElevatedButton(
+                                onPressed: () {
+                                  Navigator.push(context, PageRouteBuilder(pageBuilder: (context, animation, secondaryAnimation) => const AddFoodScreen(), transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                                    return SlideTransition(position: animation.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeOutCubic))), child: child);
+                                  })).then((_) => _load());
+                                },
+                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2C3545), shadowColor: const Color(0xFF2C3545), minimumSize: const Size(double.infinity, 56), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), elevation: 4),
+                                child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.add_circle_outline, color: Colors.white, size: 20), SizedBox(width: 8), Text('+ Tambah Makanan Baru', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800))]),
+                              ),
+                              ),
                             ),
                             if (_drafts.isNotEmpty) _buildDraftsSection(),
                             const SizedBox(height: 32),
@@ -436,7 +442,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   onPressed: () {
                     // Navigasi ke EditFoodScreen
                     Navigator.push(context, PageRouteBuilder(pageBuilder: (context, animation, secondaryAnimation) => EditFoodScreen(product: raw), transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                      return SlideTransition(position: animation.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeInOut))), child: child);
+                      return SlideTransition(position: animation.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeOutCubic))), child: child);
                     })).then((_) => _load());
                   },
                   icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF1E293B)),
@@ -446,7 +452,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: ElevatedButton.icon(
+                child: PressBounce(
+                  child: ElevatedButton.icon(
                   onPressed: () {
                     // Membuka Bottom Sheet Restok Cepat
                     OpPopup.show(context, builder: (c) => QuickRestockSheet(slots: [raw], kioskId: _kioskId, onRestocked: _load));
@@ -459,6 +466,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 13),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                   ),
+                ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -510,10 +518,12 @@ class _InventoryScreenState extends State<InventoryScreen> {
         content: Text('"${d.name}" akan ditambahkan ke kios (${_rp(d.price)}) dan drafnya dihapus. Stok diisi lewat Restok.', style: const TextStyle(fontSize: 13, height: 1.4)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          ElevatedButton(
+          PressBounce(
+            child: ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6A13), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
             child: const Text('Ya, Aktifkan', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+          ),
           ),
         ],
       ),

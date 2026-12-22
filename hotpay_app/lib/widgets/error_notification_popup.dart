@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
+import 'press_bounce.dart';
 
 /// Komponen notifikasi & popup penanganan error HotPay:
 /// 1. [ErrorNotificationPopup.showNotification]: Pop up banner mengambang dari atas (seperti notifikasi HP).
@@ -177,7 +178,8 @@ class ErrorNotificationPopup {
                     if (onRetry != null) ...[
                       const SizedBox(width: 10),
                       Expanded(
-                        child: ElevatedButton(
+                        child: PressBounce(
+                          child: ElevatedButton(
                           onPressed: () {
                             Navigator.pop(dialogContext);
                             onRetry();
@@ -198,6 +200,7 @@ class ErrorNotificationPopup {
                               color: Colors.white,
                             ),
                           ),
+                        ),
                         ),
                       ),
                     ],

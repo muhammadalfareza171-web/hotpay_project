@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../screens/auth/login_screen.dart';
 import 'auth_widgets.dart';
+import 'press_bounce.dart';
 
 /// Fitur yang dikunci untuk tamu (guest).
 enum GuestFeature { riwayat, pesanan }
@@ -288,7 +289,8 @@ class GuestLoginSheet extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               height: 50,
-              child: ElevatedButton(
+              child: PressBounce(
+                child: ElevatedButton(
                 onPressed: () {
                   final navigator = Navigator.of(context);
                   navigator.pop(); // tutup sheet
@@ -323,6 +325,7 @@ class GuestLoginSheet extends StatelessWidget {
                     Icon(Icons.arrow_forward_rounded, size: 18),
                   ],
                 ),
+              ),
               ),
             ),
             const SizedBox(height: 10),

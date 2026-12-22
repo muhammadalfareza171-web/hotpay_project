@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/utils/order_session.dart';
 import '../../widgets/hotpay_app_bar.dart';
 import '../../widgets/app_image.dart';
+import '../../widgets/stagger_reveal.dart';
 
 class HelpScreen extends StatefulWidget {
   final String orderId;
@@ -168,23 +169,26 @@ class _HelpScreenState extends State<HelpScreen> {
               ),
               const SizedBox(height: 16),
 
-              _buildOperatorCard(context),
+              StaggerReveal(index: 0, child: _buildOperatorCard(context)),
               const SizedBox(height: 22),
 
               // Kanal bantuan tambahan
-              const Row(
-                children: [
-                  Icon(Icons.support_agent_rounded, size: 16, color: AppColors.primaryDark),
-                  SizedBox(width: 8),
-                  Text(
-                    'Kanal Bantuan Tambahan',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+              StaggerReveal(
+                index: 1,
+                child: const Row(
+                  children: [
+                    Icon(Icons.support_agent_rounded, size: 16, color: AppColors.primaryDark),
+                    SizedBox(width: 8),
+                    Text(
+                      'Kanal Bantuan Tambahan',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
 
@@ -192,20 +196,26 @@ class _HelpScreenState extends State<HelpScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: _buildContactCard(
-                      icon: Icons.phone_in_talk_rounded,
-                      title: 'Bebas Pulsa 24 Jam',
-                      value: _phone.isEmpty ? '-' : _phone,
-                      onTap: _call,
+                    child: StaggerReveal(
+                      index: 2,
+                      child: _buildContactCard(
+                        icon: Icons.phone_in_talk_rounded,
+                        title: 'Bebas Pulsa 24 Jam',
+                        value: _phone.isEmpty ? '-' : _phone,
+                        onTap: _call,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: _buildContactCard(
-                      icon: Icons.alternate_email_rounded,
-                      title: 'Email Dukungan',
-                      value: _email,
-                      onTap: _sendEmail,
+                    child: StaggerReveal(
+                      index: 3,
+                      child: _buildContactCard(
+                        icon: Icons.alternate_email_rounded,
+                        title: 'Email Dukungan',
+                        value: _email,
+                        onTap: _sendEmail,
+                      ),
                     ),
                   ),
                 ],

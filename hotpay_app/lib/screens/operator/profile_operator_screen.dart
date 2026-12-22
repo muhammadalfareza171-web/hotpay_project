@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'inventory_screen.dart';
 import 'revenue_screen.dart';
+import 'widgets/op_reveal.dart';
 import '../../core/services/api_service.dart';
 import '../../core/utils/operator_session.dart';
 import '../../core/utils/session.dart';
 import '../../core/utils/guest_mode.dart';
 import '../../core/theme/app_colors.dart';
+import '../../widgets/press_bounce.dart';
 
 class ProfileOperatorScreen extends StatefulWidget {
   const ProfileOperatorScreen({super.key});
@@ -101,8 +103,10 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // --- KARTU PROFIL UTAMA ---
-                      Container(
-                        padding: const EdgeInsets.all(20),
+                      OpReveal(
+                        index: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             begin: Alignment.topLeft,
@@ -179,13 +183,19 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                           ],
                         ),
                       ),
+                      ),
                       const SizedBox(height: 32),
 
                       // --- PERANGKAT & KIOS TERHUBUNG ---
-                      const Text('Perangkat & Kios Terhubung', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(16),
+                      OpReveal(
+                        index: 1,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Perangkat & Kios Terhubung', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
@@ -224,12 +234,20 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                           ],
                         ),
                       ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 32),
 
                       // --- ALAT & MANAJEMEN OPERATOR ---
-                      const Text('Alat & Manajemen Operator', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
-                      const SizedBox(height: 12),
-                      Container(
+                      OpReveal(
+                        index: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Alat & Manajemen Operator', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
+                            const SizedBox(height: 12),
+                            Container(
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
@@ -271,10 +289,16 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                           ],
                         ),
                       ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 32),
 
                       // --- TOMBOL LOGOUT ---
-                      ElevatedButton(
+                      OpReveal(
+                        index: 3,
+                        child: PressBounce(
+                          child: ElevatedButton(
                         onPressed: () {
                           // Aksi Keluar Akun Operator -> Kembali ke Welcome/Login
                           OperatorSession.logout();
@@ -300,6 +324,8 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                             Text('Keluar dari Akun', style: TextStyle(color: Color(0xFF9B0000), fontSize: 16, fontWeight: FontWeight.w900)),
                           ],
                         ),
+                      ),
+                      ),
                       ),
                       
                       const SizedBox(height: 40),

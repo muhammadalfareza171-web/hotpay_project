@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/operator_theme.dart';
+import '../../widgets/press_bounce.dart';
 import 'widgets/op_reveal.dart';
 import 'widgets/operator_chrome.dart';
 
@@ -422,6 +423,7 @@ class _OperatorOrdersScreenState extends State<OperatorOrdersScreen> with Single
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
                   color: selected ? const Color(0xFF1E293B) : Colors.transparent,
@@ -949,10 +951,12 @@ class _OperatorOrdersScreenState extends State<OperatorOrdersScreen> with Single
         content: Text(message, style: const TextStyle(fontSize: 13, height: 1.4)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
-          ElevatedButton(
+          PressBounce(
+            child: ElevatedButton(
             onPressed: () => Navigator.pop(c, true),
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF6A13), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
             child: const Text('Ya, Lanjutkan', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+          ),
           ),
         ],
       ),
@@ -1034,8 +1038,10 @@ class _SkeletonCardState extends State<_SkeletonCard> with SingleTickerProviderS
     Widget bar(double w, double h) => Container(width: w, height: h, decoration: BoxDecoration(color: const Color(0xFFE9EBF5), borderRadius: BorderRadius.circular(6)));
     return AnimatedBuilder(
       animation: _c,
-      builder: (context, _) => Opacity(
-        opacity: 0.45 + 0.55 * _c.value,
+      builder: (context, _) {
+        final t = Curves.easeOutCubic.transform(_c.value);
+        return Opacity(
+          opacity: 0.45 + 0.55 * t,
         child: Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(16),
@@ -1053,7 +1059,8 @@ class _SkeletonCardState extends State<_SkeletonCard> with SingleTickerProviderS
             ],
           ),
         ),
-      ),
+      );
+      },
     );
   }
 }
