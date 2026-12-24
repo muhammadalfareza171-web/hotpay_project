@@ -120,11 +120,8 @@ class _PressBounceState extends State<PressBounce>
         animation: _controller,
         child: widget.child,
         builder: (context, child) {
-          final scale = _controller.value;
-          // Hindari Transform saat idle supaya tidak bikin layer baru terus-menerus.
-          if ((scale - 1.0).abs() < 0.0005) return child!;
           return Transform.scale(
-            scale: scale,
+            scale: _controller.value,
             alignment: Alignment.center,
             child: child,
           );

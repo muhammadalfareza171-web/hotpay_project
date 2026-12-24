@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dashboard_screen.dart';
 import 'inventory_screen.dart';
 import 'revenue_screen.dart';
+import 'widgets/critical_stock_sheet.dart';
+import 'widgets/edit_operator_profile_dialog.dart';
 import 'widgets/op_reveal.dart';
 import '../../core/services/api_service.dart';
 import '../../core/utils/operator_session.dart';
@@ -33,10 +36,69 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
     return (list is List && list.isNotEmpty && list.first is Map) ? Map<String, dynamic>.from(list.first as Map) : <String, dynamic>{};
   }
 
+  Future<void> _openEditProfile() async {
+    final updated = await EditOperatorProfileDialog.show(
+      context,
+      operatorData: _op,
+    );
+    if (!mounted || updated == null) return;
+    setState(() {
+      _op = {..._op, ...updated};
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Foto profil operator berhasil diperbarui!'),
+        backgroundColor: Color(0xFF047857),
+      ),
+    );
+  }
+
+  String get _avatarUrl => _op['avatar_url']?.toString() ?? '';
+
+  /// Avatar operator: URL upload dari server → aset bawaan → ikon cadangan.
+  Widget _buildAvatar({double? width, double? height}) {
+    final url = _avatarUrl;
+    if (url.startsWith('http')) {
+      return Image.network(
+        url,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _fallbackAvatar(size: width ?? 20),
+      );
+    }
+    if (url.startsWith('assets/')) {
+      return Image.asset(
+        url,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _fallbackAvatar(size: width ?? 20),
+      );
+    }
+    return _fallbackOperatorAsset(width: width, height: height);
+  }
+
+  Widget _fallbackAvatar({double size = 20}) => Icon(
+        Icons.person_rounded,
+        color: Colors.white,
+        size: size,
+      );
+
+  Widget _fallbackOperatorAsset({double? width, double? height}) => Image.asset(
+        'assets/images/operator.jpg',
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _fallbackAvatar(size: width ?? 20),
+      );
+
   @override
   Widget build(BuildContext context) {
     final kiosk = _kiosk;
     final online = kiosk['status']?.toString() == 'Online';
+    final statusLabel = _op['status']?.toString() ?? 'ON DUTY';
+    final isOnDuty = statusLabel.toUpperCase() == 'ON DUTY';
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: AppColors.header,
@@ -79,12 +141,24 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                           ],
                         ),
                       ),
-                      const Icon(Icons.notifications_outlined, color: Color(0xFFD84315), size: 28),
-                      const SizedBox(width: 12),
-                      const CircleAvatar(
-                        backgroundColor: Color(0xFF8D3B00),
-                        radius: 16,
-                        child: Icon(Icons.person, color: Colors.white, size: 18),
+                      IconButton(
+                        icon: const Icon(Icons.notifications_outlined, color: Color(0xFFD84315), size: 28),
+                        onPressed: () => CriticalStockSheet.show(context),
+                      ),
+                      const SizedBox(width: 4),
+                      GestureDetector(
+                        onTap: _openEditProfile,
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF8D3B00),
+                            shape: BoxShape.circle,
+                          ),
+                          child: ClipOval(
+                            child: _buildAvatar(width: 32, height: 32),
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -118,30 +192,69 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                         ),
                         child: Row(
                           children: [
-                            // Avatar dengan indikator online
-                            Stack(
-                              alignment: Alignment.bottomRight,
-                              children: [
-                                Container(
-                                  width: 70, height: 70,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: Colors.white, width: 3),
-                                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 8)],
-                                    image: const DecorationImage(
-                                      // Ganti dengan foto asli jika ada
-                                      image: AssetImage('assets/images/profile_siti.jpeg'), 
-                                      fit: BoxFit.cover,
+                            // Avatar dengan tombol pena edit profil di sudut
+                            PressBounce(
+                              child: GestureDetector(
+                                onTap: _openEditProfile,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Container(
+                                      width: 72,
+                                      height: 72,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: Colors.white, width: 3),
+                                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 8)],
+                                        color: const Color(0xFF8D3B00),
+                                      ),
+                                      child: ClipOval(
+                                        child: _buildAvatar(width: 72, height: 72),
+                                      ),
                                     ),
-                                  ),
-                                  // Fallback icon jika image tidak ditemukan
-                                  child: const Icon(Icons.person, color: Colors.transparent), 
+                                    // Titik status online/duty di kanan atas
+                                    Positioned(
+                                      right: 1,
+                                      top: 1,
+                                      child: Container(
+                                        width: 14,
+                                        height: 14,
+                                        decoration: BoxDecoration(
+                                          color: isOnDuty ? const Color(0xFF00C853) : Colors.grey,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: Colors.white, width: 2),
+                                        ),
+                                      ),
+                                    ),
+                                    // Tombol pena edit profil di kanan bawah
+                                    Positioned(
+                                      right: -2,
+                                      bottom: -2,
+                                      child: Container(
+                                        width: 28,
+                                        height: 28,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.primary,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: Colors.white, width: 2.5),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: AppColors.primary.withValues(alpha: 0.35),
+                                              blurRadius: 6,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                        child: const Icon(
+                                          Icons.edit_rounded,
+                                          color: Colors.white,
+                                          size: 14,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                Container(
-                                  width: 18, height: 18,
-                                  decoration: BoxDecoration(color: const Color(0xFF00C853), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)),
-                                )
-                              ],
+                              ),
                             ),
                             const SizedBox(width: 16),
                             // Info Profil
@@ -153,12 +266,12 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                                     children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(color: const Color(0xFF69FFA0), borderRadius: BorderRadius.circular(20)),
-                                        child: const Row(
+                                        decoration: BoxDecoration(color: isOnDuty ? const Color(0xFF69FFA0) : const Color(0xFFE5E7EB), borderRadius: BorderRadius.circular(20)),
+                                        child: Row(
                                           children: [
-                                            Icon(Icons.circle, color: Color(0xFF008940), size: 6),
-                                            SizedBox(width: 4),
-                                            Text('ON DUTY', style: TextStyle(color: Color(0xFF008940), fontSize: 9, fontWeight: FontWeight.bold)),
+                                            Icon(Icons.circle, color: isOnDuty ? const Color(0xFF008940) : Colors.black45, size: 6),
+                                            const SizedBox(width: 4),
+                                            Text(statusLabel, style: TextStyle(color: isOnDuty ? const Color(0xFF008940) : Colors.black54, fontSize: 9, fontWeight: FontWeight.bold)),
                                           ],
                                         ),
                                       ),
@@ -301,6 +414,7 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                           child: ElevatedButton(
                         onPressed: () {
                           // Aksi Keluar Akun Operator -> Kembali ke Welcome/Login
+                          DashboardScreen.resetCriticalPopup();
                           OperatorSession.logout();
                           Session.expire();
                           GuestMode.exit();

@@ -73,6 +73,7 @@ Route::middleware(['auth:sanctum', 'role:operator'])->group(function () {
         Route::get('/stock-movements', [StockMovementController::class, 'index']);
 
         Route::put('/profile', [ProfileController::class, 'update']);
+        Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar']);
         Route::post('/password', [ProfileController::class, 'changePassword']);
     });
 });

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\PublicUrl;
 use App\Models\AuditLog;
 use App\Models\Machine;
 use App\Models\MachineSlot;
@@ -79,7 +80,7 @@ class OperatorAuthController extends Controller
             'phone' => $user->phone,
             'role' => 'Operator',
             'status' => $user->is_active ? 'ON DUTY' : 'OFF DUTY',
-            'avatar_url' => 'assets/images/operator.jpg',
+            'avatar_url' => PublicUrl::make($user->avatar_url) ?: 'assets/images/operator.jpg',
             'assigned_kiosks' => $machines->map(function (Machine $m) {
                 $online = $m->last_seen_at && $m->last_seen_at->gt(now()->subMinutes(2));
 

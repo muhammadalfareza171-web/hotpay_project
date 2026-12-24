@@ -18,6 +18,9 @@ import 'widgets/op_reveal.dart';
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
+  /// Reset penanda pop-up stok kritis saat operator keluar akun.
+  static void resetCriticalPopup() => _DashboardScreenState._criticalAutoShown = false;
+
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }

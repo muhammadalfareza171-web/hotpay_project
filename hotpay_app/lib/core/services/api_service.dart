@@ -456,6 +456,35 @@ class ApiService {
     return r.ok ? r.dataMap : <String, dynamic>{};
   }
 
+  /// Operator hanya boleh mengganti foto profil; data akun dikelola developer.
+  /// [photo] = foto baru; [removePhoto] = hapus foto lama (kembali ke foto bawaan).
+  static Future<ApiResult> updateOperatorAvatar({
+    Uint8List? photo,
+    bool removePhoto = false,
+  }) =>
+      _multipart(
+        '/operator/profile/avatar',
+        {
+          if (removePhoto && photo == null) 'remove_avatar': '1',
+        },
+        file: photo,
+        fileField: 'avatar',
+        fileName: 'avatar.jpg',
+      );
+
+  static Future<ApiResult> changeOperatorPassword({
+    required String currentPassword,
+    required String newPassword,
+  }) =>
+      _send(
+        'POST',
+        '/operator/password',
+        body: {
+          'current_password': currentPassword,
+          'new_password': newPassword,
+        },
+      );
+
   static Future<Map<String, dynamic>?> getOperatorDashboard() async {
     final r = await _send('GET', '/dashboard/operator');
     return r.ok ? r.dataMap : null;

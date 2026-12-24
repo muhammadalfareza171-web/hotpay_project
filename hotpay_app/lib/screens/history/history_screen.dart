@@ -777,8 +777,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         iconAtEnd: true,
                         background: const Color(0xFF9A3F00),
                         foreground: Colors.white,
-                        onTap: () =>
-                            Navigator.pushNamed(context, '/order-preparing'),
+                        onTap: () {
+                          OrderSession.orderCode = order.orderCode;
+                          OrderSession.order = order;
+                          if (hasItems) {
+                            OrderSession.quantity = quantity;
+                            ActiveOrder.start(item);
+                          }
+                          Navigator.pushNamed(
+                            context,
+                            '/order-preparing',
+                            arguments: hasItems ? item : null,
+                          );
+                        },
                       )
                     : _actionButton(
                         label: 'Pesan Lagi',

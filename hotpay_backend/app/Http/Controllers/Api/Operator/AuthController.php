@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Operator;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\PublicUrl;
 use App\Models\AuditLog;
 use App\Models\Machine;
 use App\Models\MachineSlot;
@@ -80,7 +81,7 @@ class AuthController extends Controller
             'role' => 'Operator',
             'partner_name' => config('operator.partner_name'),
             'status' => $user->is_active ? 'ON DUTY' : 'OFF DUTY',
-            'avatar_url' => 'assets/images/operator.jpg',
+            'avatar_url' => PublicUrl::make($user->avatar_url) ?: 'assets/images/operator.jpg',
             'unread_notifications_count' => $this->notifications->unreadCountFor($user),
             'assigned_kiosks' => $machines->map(function (Machine $m) {
                 $online = $m->isOnline();

@@ -225,8 +225,10 @@ class _QrisPaymentScreenState extends State<QrisPaymentScreen> {
                             ),
                             const SizedBox(width: 6),
                             InkWell(
-                              onTap: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                              onTap: () async {
+                                final messenger = ScaffoldMessenger.of(context);
+                                await Clipboard.setData(ClipboardData(text: _orderCode));
+                                messenger.showSnackBar(
                                   const SnackBar(content: Text('Nomor pesanan disalin!')),
                                 );
                               },

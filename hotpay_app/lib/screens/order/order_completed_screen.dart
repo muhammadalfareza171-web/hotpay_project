@@ -236,9 +236,9 @@ class OrderCompletedScreen extends StatelessWidget {
                             color: AppColors.surfaceSecondary,
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text(
-                            'QRIS #98284',
-                            style: TextStyle(
+                          child: Text(
+                            'QRIS ${OrderSession.orderLabel}',
+                            style: const TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
                               color: Colors.black,
