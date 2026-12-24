@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
-         bootstrap="vendor/autoload.php"
-         colors="true"
+        xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+        bootstrap="vendor/autoload.php"
+        colors="true"
 >
     <testsuites>
         <testsuite name="Unit">
@@ -33,7 +33,7 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <!-- Kunci lingkungan uji: .env asli (token Fonnte, kunci Midtrans production) TIDAK boleh dipakai test,
-             agar test tidak menembak layanan sungguhan / mengirim WhatsApp nyata dan hasilnya selalu sama. -->
+            agar test tidak menembak layanan sungguhan / mengirim WhatsApp nyata dan hasilnya selalu sama. -->
         <env name="MIDTRANS_MODE" value="sandbox"/>
         <env name="MIDTRANS_SANDBOX_SERVER_KEY" value="SB-Mid-server-TESTKEY"/>
         <env name="MIDTRANS_SANDBOX_CLIENT_KEY" value="SB-Mid-client-TESTKEY"/>
