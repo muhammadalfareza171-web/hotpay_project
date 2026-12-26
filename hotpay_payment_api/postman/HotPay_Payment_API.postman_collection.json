@@ -1,0 +1,283 @@
+{
+  "info": {
+    "name": "HotPay Payment API",
+    "description": "Koleksi lengkap endpoint API pembayaran HotPay (Midtrans QRIS, Snap, Webhook, Sync, Monitoring Operator).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8001/api" },
+    { "key": "customer_token", "value": "" },
+    { "key": "operator_token", "value": "" },
+    { "key": "guest_token", "value": "" },
+    { "key": "order_code", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customer & Guest Payment",
+      "item": [
+        {
+          "name": "Validate Checkout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"machine_code\": \"HP-001\",\n  \"items\": [\n    { \"product_id\": 1, \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": "{{base_url}}/transactions/validate"
+          }
+        },
+        {
+          "name": "Create Checkout (QRIS)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"machine_code\": \"HP-001\",\n  \"items\": [\n    { \"product_id\": 1, \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": "{{base_url}}/transactions"
+          }
+        },
+        {
+          "name": "Get Payment Detail",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{base_url}}/payments/{{order_code}}"
+          }
+        },
+        {
+          "name": "Sync Payment Status with Midtrans",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{base_url}}/payments/{{order_code}}/sync"
+          }
+        },
+        {
+          "name": "Create Snap Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_code\": \"{{order_code}}\"\n}"
+            },
+            "url": "{{base_url}}/payments/snap"
+          }
+        },
+        {
+          "name": "Get Transaction Detail",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{base_url}}/transactions/{{order_code}}"
+          }
+        },
+        {
+          "name": "Get Process Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{base_url}}/transactions/{{order_code}}/process-status"
+          }
+        },
+        {
+          "name": "Cancel Transaction",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{base_url}}/transactions/{{order_code}}/cancel"
+          }
+        },
+        {
+          "name": "Acknowledge Completed Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{base_url}}/transactions/{{order_code}}/acknowledge"
+          }
+        },
+        {
+          "name": "Send Email Receipt",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pembeli@email.com\"\n}"
+            },
+            "url": "{{base_url}}/transactions/{{order_code}}/email-receipt"
+          }
+        },
+        {
+          "name": "Simulate Mock Payment Success (Dev Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "X-Guest-Token", "value": "{{guest_token}}" }
+            ],
+            "url": "{{base_url}}/payments/simulate-success/{{order_code}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Customer History (Auth)",
+      "item": [
+        {
+          "name": "Order History",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+            ],
+            "url": "{{base_url}}/orders/history?filter=Semua"
+          }
+        },
+        {
+          "name": "Active Order",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+            ],
+            "url": "{{base_url}}/orders/active"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Midtrans Webhook",
+      "item": [
+        {
+          "name": "Payment Callback",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{order_code}}\",\n  \"status_code\": \"200\",\n  \"gross_amount\": \"18000.00\",\n  \"transaction_status\": \"settlement\",\n  \"transaction_id\": \"mid-trx-id\",\n  \"fraud_status\": \"accept\",\n  \"signature_key\": \"SHA512_ORDER_STATUS_AMOUNT_SECRET\"\n}"
+            },
+            "url": "{{base_url}}/payments/callback"
+          }
+        },
+        {
+          "name": "Midtrans Notification Alias",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"{{order_code}}\",\n  \"status_code\": \"200\",\n  \"gross_amount\": \"18000.00\",\n  \"transaction_status\": \"settlement\",\n  \"transaction_id\": \"mid-trx-id\",\n  \"fraud_status\": \"accept\",\n  \"signature_key\": \"SHA512_ORDER_STATUS_AMOUNT_SECRET\"\n}"
+            },
+            "url": "{{base_url}}/midtrans/notification"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Operator Monitoring (Auth)",
+      "item": [
+        {
+          "name": "List Payments",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{operator_token}}" }
+            ],
+            "url": "{{base_url}}/operator/payments?per_page=20"
+          }
+        },
+        {
+          "name": "Payment Detail (Operator)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{operator_token}}" }
+            ],
+            "url": "{{base_url}}/operator/payments/{{order_code}}"
+          }
+        },
+        {
+          "name": "Payment Callbacks History",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{operator_token}}" }
+            ],
+            "url": "{{base_url}}/payments/{{order_code}}/callbacks"
+          }
+        },
+        {
+          "name": "Payment Issues (Refund & Mismatch)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{operator_token}}" }
+            ],
+            "url": "{{base_url}}/operator/payments/issues"
+          }
+        }
+      ]
+    }
+  ]
+}
