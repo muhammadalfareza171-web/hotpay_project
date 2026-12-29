@@ -8,10 +8,14 @@ use App\Models\AuditLog;
 use App\Models\Transaction;
 use App\Services\Hardware\HardwareTriggerService;
 use App\Services\Hardware\ProcessProgressService;
+use App\Services\Reports\FinancialExportService;
 use App\Services\Reports\RevenueReport;
 use App\Support\ApiResponse;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /** Pemantauan pesanan & transaksi (KF06) serta kendali manual proses mesin oleh operator. */
 class OrderController extends Controller
@@ -30,31 +34,8 @@ class OrderController extends Controller
     /** Daftar pesanan terbaru. Filter: status, payment_status, q, date, from, to, per_page. */
     public function index(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'status' => 'nullable|string|in:' . implode(',', self::STATUSES),
-            'payment_status' => 'nullable|string|in:' . implode(',', self::PAYMENT_STATUSES),
-            'q' => 'nullable|string|max:40',
-            'date' => 'nullable|date_format:Y-m-d',
-            'from' => 'nullable|date_format:Y-m-d',
-            'to' => 'nullable|date_format:Y-m-d',
-            'per_page' => 'nullable|integer|min:1|max:100',
-        ]);
-
-        $baseQuery = Transaction::query()
-            ->when($data['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
-            ->when($data['payment_status'] ?? null, fn ($q, $ps) => $q->whereHas('payment', fn ($p) => $p->where('status', $ps)))
-            ->when($data['q'] ?? null, function ($q, $s) {
-                // Cari berdasarkan kode pesanan, nama/nomor pelanggan, atau nama menu.
-                $like = '%' . addcslashes($s, '%_\\') . '%';
-                $q->where(function ($w) use ($like) {
-                    $w->where('order_code', 'like', $like)
-                        ->orWhereHas('user', fn ($u) => $u->where('full_name', 'like', $like)->orWhere('phone', 'like', $like))
-                        ->orWhereHas('items.product', fn ($p) => $p->where('product_name', 'like', $like));
-                });
-            })
-            ->when($data['date'] ?? null, fn ($q, $d) => $q->whereDate('created_at', $d))
-            ->when($data['from'] ?? null, fn ($q, $f) => $q->whereDate('created_at', '>=', $f))
-            ->when($data['to'] ?? null, fn ($q, $t) => $q->whereDate('created_at', '<=', $t));
+        $data = $this->validateFilters($request, true);
+        $baseQuery = $this->filteredQuery($data);
 
         $summaryQuery = clone $baseQuery;
         $page = (clone $baseQuery)->with(self::RELATIONS)
@@ -86,6 +67,87 @@ class OrderController extends Controller
                 'last_page' => $page->lastPage(),
             ],
         ]);
+    }
+
+    /** Ekspor daftar transaksi (termasuk pending/dibatalkan/kedaluwarsa) mengikuti filter aktif. */
+    public function export(Request $request, FinancialExportService $exporter): Response
+    {
+        $data = $this->validateFilters($request, false);
+        $format = $data['format'] ?? 'xlsx';
+
+        $transactions = $this->filteredQuery($data)
+            ->with(self::RELATIONS)
+            ->latest('created_at')
+            ->get();
+
+        $start = ! empty($data['date'])
+            ? CarbonImmutable::parse($data['date'])->startOfDay()
+            : (! empty($data['from']) ? CarbonImmutable::parse($data['from'])->startOfDay() : null);
+        $end = ! empty($data['date'])
+            ? CarbonImmutable::parse($data['date'])->endOfDay()
+            : (! empty($data['to']) ? CarbonImmutable::parse($data['to'])->endOfDay() : null);
+
+        $dataset = $exporter->packDataset($transactions, [
+            'period' => 'custom',
+            'period_name' => 'Daftar Transaksi',
+            'start' => $start,
+            'end' => $end,
+            'paid_only' => false,
+            'filename_prefix' => 'daftar-transaksi-hotpay',
+        ]);
+
+        if ($format === 'csv') {
+            return response($exporter->toCsv($dataset), 200, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="' . $dataset['filename_base'] . '.csv"',
+                'Cache-Control' => 'no-store, no-cache',
+            ]);
+        }
+
+        return response($exporter->toXlsx($dataset), 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => 'attachment; filename="' . $dataset['filename_base'] . '.xlsx"',
+            'Cache-Control' => 'no-store, no-cache',
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    protected function validateFilters(Request $request, bool $forList): array
+    {
+        $rules = [
+            'status' => 'nullable|string|in:' . implode(',', self::STATUSES),
+            'payment_status' => 'nullable|string|in:' . implode(',', self::PAYMENT_STATUSES),
+            'q' => 'nullable|string|max:40',
+            'date' => 'nullable|date_format:Y-m-d',
+            'from' => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d',
+        ];
+        if ($forList) {
+            $rules['per_page'] = 'nullable|integer|min:1|max:100';
+        } else {
+            $rules['format'] = 'nullable|string|in:xlsx,csv';
+        }
+
+        return $request->validate($rules);
+    }
+
+    /** @param array<string, mixed> $data */
+    protected function filteredQuery(array $data): Builder
+    {
+        return Transaction::query()
+            ->when($data['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
+            ->when($data['payment_status'] ?? null, fn ($q, $ps) => $q->whereHas('payment', fn ($p) => $p->where('status', $ps)))
+            ->when($data['q'] ?? null, function ($q, $s) {
+                $like = '%' . addcslashes($s, '%_\\') . '%';
+                $q->where(function ($w) use ($like) {
+                    $w->where('order_code', 'like', $like)
+                        ->orWhereHas('user', fn ($u) => $u->where('full_name', 'like', $like)->orWhere('phone', 'like', $like))
+                        ->orWhereHas('items.product', fn ($p) => $p->where('product_name', 'like', $like));
+                });
+            })
+            ->when($data['date'] ?? null, fn ($q, $d) => $q->whereDate('created_at', $d))
+            ->when($data['from'] ?? null, fn ($q, $f) => $q->whereDate('created_at', '>=', $f))
+            ->when($data['to'] ?? null, fn ($q, $t) => $q->whereDate('created_at', '<=', $t));
     }
 
     public function show(string $orderCode): JsonResponse

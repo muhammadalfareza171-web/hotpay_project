@@ -72,6 +72,32 @@ class FinancialExportService
         /** @var Collection<int, Transaction> $transactions */
         $transactions = $query->get();
 
+        return $this->packDataset($transactions, [
+            'period' => $period,
+            'period_name' => $periodName,
+            'start' => $start,
+            'end' => $end,
+            'generated_at' => $now,
+            'paid_only' => $paidOnly,
+            'filename_prefix' => 'laporan-keuangan-hotpay-' . $label,
+        ]);
+    }
+
+    /**
+     * Bangun dataset ekspor dari koleksi transaksi yang sudah difilter (termasuk unpaid/cancelled).
+     *
+     * @param  Collection<int, Transaction>  $transactions
+     * @param  array<string, mixed>  $options
+     * @return array<string, mixed>
+     */
+    public function packDataset(Collection $transactions, array $options = []): array
+    {
+        $now = $options['generated_at'] ?? CarbonImmutable::now();
+        $paidOnly = (bool) ($options['paid_only'] ?? false);
+        $period = (string) ($options['period'] ?? 'custom');
+        $periodName = (string) ($options['period_name'] ?? 'Daftar Transaksi');
+        $prefix = (string) ($options['filename_prefix'] ?? 'daftar-transaksi-hotpay');
+
         $records = [];
         $lines = [];
         $totalRevenue = 0;
@@ -154,8 +180,8 @@ class FinancialExportService
             'meta' => [
                 'period' => $period,
                 'period_name' => $periodName,
-                'start' => $start,
-                'end' => $end,
+                'start' => $options['start'] ?? null,
+                'end' => $options['end'] ?? null,
                 'generated_at' => $now,
                 'paid_only' => $paidOnly,
                 'machines' => $machineNames !== '' ? $machineNames : '-',
@@ -169,7 +195,7 @@ class FinancialExportService
                 'total_portions' => $totalPortions,
                 'total_revenue' => $totalRevenue,
             ],
-            'filename_base' => 'laporan-keuangan-hotpay-' . $label . '-' . $now->format('Ymd-His'),
+            'filename_base' => $prefix . '-' . $now->format('Ymd-His'),
         ];
     }
 

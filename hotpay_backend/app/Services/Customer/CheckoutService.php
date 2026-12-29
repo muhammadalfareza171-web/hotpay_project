@@ -92,6 +92,7 @@ class CheckoutService
                 'is_online' => $machine->isOnline(),
             ],
             'total_amount' => $total,
+            'payment_window_minutes' => self::PAYMENT_WINDOW_MINUTES,
             'items' => $validatedItems,
         ];
     }
@@ -154,8 +155,9 @@ class CheckoutService
             action: 'TRANSACTION_CREATED',
             entityType: 'transaction',
             entityId: $trx->transaction_id,
-            description: "Transaksi {$orderCode} di {$machine->machine_code}, total Rp " . number_format($total, 0, ',', '.'),
-            actorType: $user ? 'customer' : 'guest',
+            description: "Transaksi {$orderCode}" . ($user ? '' : ' (tamu)') . " di {$machine->machine_code}, total Rp " . number_format($total, 0, ',', '.'),
+            // Kolom ENUM audit_logs.actor_type hanya mengizinkan customer|operator|system.
+            actorType: $user ? 'customer' : 'system',
             userId: $user?->user_id
         );
 

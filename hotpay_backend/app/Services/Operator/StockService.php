@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\MachineSlot;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\TransactionItem;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -97,6 +98,27 @@ class StockService
         });
     }
 
+    /** Jumlah porsi yang sedang dicadangkan oleh transaksi pending (belum kedaluwarsa). */
+    public function reservedQty(MachineSlot $slot): int
+    {
+        return (int) TransactionItem::query()
+            ->where('slot_id', $slot->slot_id)
+            ->whereHas('transaction', fn ($q) => $q->where('status', 'pending')->where('expired_at', '>', now()))
+            ->sum('quantity');
+    }
+
+    /** @throws ApiException */
+    protected function assertNotBelowReserved(MachineSlot $slot, int $newStock): void
+    {
+        $reserved = $this->reservedQty($slot);
+        if ($newStock < $reserved) {
+            throw new ApiException(
+                "Stok tray {$slot->slot_code} tidak boleh kurang dari {$reserved} porsi yang sedang dicadangkan pesanan menunggu pembayaran.",
+                409
+            );
+        }
+    }
+
     /**
      * Setel jumlah stok slot secara langsung (naik maupun turun) dan catat pergerakan stok.
      *
@@ -112,9 +134,15 @@ class StockService
                 throw new ApiException('Slot tidak ditemukan.', 404);
             }
 
+            if (! $slot->product_id) {
+                throw new ApiException("Tray {$slot->slot_code} belum berisi menu. Pasang menu dulu sebelum mengatur stok.", 422);
+            }
+
             if ($stockQty < 0 || $stockQty > (int) $slot->max_capacity) {
                 throw new ApiException("Jumlah stok harus antara 0 dan {$slot->max_capacity}.", 422);
             }
+
+            $this->assertNotBelowReserved($slot, $stockQty);
 
             $before = (int) $slot->stock_qty;
             $delta = $stockQty - $before;
@@ -196,11 +224,22 @@ class StockService
                 }
             }
 
-            if (array_key_exists('product_id', $data) && (int) $data['product_id'] !== (int) $slot->product_id) {
-                $this->assertNoActiveOrders($slot, 'mengganti menu pada');
+            if (array_key_exists('is_active', $data) && ! $data['is_active'] && $slot->is_active) {
+                $this->assertNoActiveOrders($slot, 'menonaktifkan');
+            }
+
+            $productChanging = array_key_exists('product_id', $data) && (int) $data['product_id'] !== (int) $slot->product_id;
+            if ($productChanging) {
+                $this->assertNoActiveOrders($slot, $data['product_id'] === null ? 'mengosongkan' : 'mengganti menu pada');
+                if ($data['product_id'] === null) {
+                    $newStock = 0;
+                }
             }
 
             $beforeStock = (int) $slot->stock_qty;
+            if ($newStock < $beforeStock) {
+                $this->assertNotBelowReserved($slot, $newStock);
+            }
 
             $updates = ['updated_at' => now()];
             foreach (['slot_code', 'product_id', 'low_stock_threshold', 'temperature', 'is_active'] as $field) {
@@ -301,6 +340,29 @@ class StockService
             $slotA->update($snapshotB + ['updated_at' => now()]);
             $slotB->update($snapshotA + ['updated_at' => now()]);
 
+            if ($snapshotA['stock_qty'] !== $snapshotB['stock_qty']) {
+                StockMovement::create([
+                    'slot_id' => $slotA->slot_id,
+                    'user_id' => $operator->user_id,
+                    'movement_type' => 'adjustment',
+                    'qty_change' => $snapshotB['stock_qty'] - $snapshotA['stock_qty'],
+                    'stock_before' => $snapshotA['stock_qty'],
+                    'stock_after' => $snapshotB['stock_qty'],
+                    'note' => "Posisi tray ditukar dengan {$slotB->slot_code}",
+                    'created_at' => now(),
+                ]);
+                StockMovement::create([
+                    'slot_id' => $slotB->slot_id,
+                    'user_id' => $operator->user_id,
+                    'movement_type' => 'adjustment',
+                    'qty_change' => $snapshotA['stock_qty'] - $snapshotB['stock_qty'],
+                    'stock_before' => $snapshotB['stock_qty'],
+                    'stock_after' => $snapshotA['stock_qty'],
+                    'note' => "Posisi tray ditukar dengan {$slotA->slot_code}",
+                    'created_at' => now(),
+                ]);
+            }
+
             AuditLog::record(
                 action: 'SLOT_TRAY_SWAP',
                 entityType: 'machine_slot',
@@ -309,6 +371,10 @@ class StockService
                 actorType: 'operator',
                 userId: $operator->user_id
             );
+
+            // Tutup episode peringatan menu lama di kedua slot agar peringatan baru memakai nama menu baru.
+            $this->notifications->resolveFor($slotA, NotificationService::TYPES);
+            $this->notifications->resolveFor($slotB, NotificationService::TYPES);
 
             $freshA = $slotA->fresh(['product', 'machine']);
             $freshB = $slotB->fresh(['product', 'machine']);

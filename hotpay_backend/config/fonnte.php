@@ -18,4 +18,10 @@ return [
     'otp_expiry_minutes' => 5,
     // Digits of OTP (Flutter uses 4 digits)
     'otp_digits' => 4,
+
+    // Peringatan stok menipis / habis ke WhatsApp operator (nomor diambil dari database).
+    'operator_alerts' => [
+        'enabled' => (bool) env('OPERATOR_WA_ALERTS', true),
+        'cooldown_minutes' => (int) env('OPERATOR_WA_COOLDOWN_MINUTES', 120),
+    ],
 ];

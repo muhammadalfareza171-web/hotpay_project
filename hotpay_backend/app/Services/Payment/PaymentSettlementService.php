@@ -10,6 +10,7 @@ use App\Models\Transaction;
 use App\Services\Hardware\HardwareTriggerService;
 use App\Services\Operator\NotificationService;
 use App\Services\Whatsapp\FonnteService;
+use App\Services\Whatsapp\OperatorWhatsappNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -20,6 +21,9 @@ use Illuminate\Support\Facades\Log;
  */
 class PaymentSettlementService
 {
+    /** Action audit log untuk pembayaran masuk pada pesanan yang tidak bisa diproses (perlu refund). */
+    public const ISSUE_ACTION = 'PAYMENT_NEEDS_REFUND';
+
     public function __construct(
         protected HardwareTriggerService $hardware,
         protected FonnteService $fonnte,
@@ -41,10 +45,37 @@ class PaymentSettlementService
             /** @var Transaction|null $trx */
             $trx = Transaction::whereKey($transaction->transaction_id)->lockForUpdate()->first();
 
-            // Sudah dibayar / diproses / selesai -> abaikan (callback Midtrans bisa datang berulang).
-            // 'cancelled' & 'failed' tidak boleh dihidupkan kembali.
-            if (! $trx || ! in_array($trx->status, ['pending', 'expired'], true)) {
+            if (! $trx || in_array($trx->status, Transaction::PAID_STATUSES, true)) {
                 return;
+            }
+
+            // 'cancelled' & 'failed' tidak boleh dihidupkan kembali; tandai perlu refund.
+            if (! in_array($trx->status, ['pending', 'expired'], true)) {
+                $this->flagNeedsRefund(
+                    $trx,
+                    $gatewayRef,
+                    "Pembayaran {$gatewayRef} diterima untuk order {$trx->order_code} yang berstatus '{$trx->status}'. Perlu verifikasi refund."
+                );
+
+                return;
+            }
+
+            $items = $trx->items()->get();
+            $lockedSlots = [];
+            foreach ($items as $item) {
+                $slot = MachineSlot::whereKey($item->slot_id)->lockForUpdate()->first();
+                $lockedSlots[$item->item_id] = $slot;
+
+                // Pembayaran terlambat setelah kedaluwarsa hanya diterima bila stok fisik masih cukup.
+                if ($trx->status === 'expired' && $slot && (int) $slot->stock_qty < (int) $item->quantity) {
+                    $this->flagNeedsRefund(
+                        $trx,
+                        $gatewayRef,
+                        "Pembayaran terlambat {$gatewayRef} untuk order {$trx->order_code} (expired), tetapi stok slot {$slot->slot_code} tidak mencukupi ({$slot->stock_qty} < {$item->quantity}). Perlu refund."
+                    );
+
+                    return;
+                }
             }
 
             $payment = Payment::where('transaction_id', $trx->transaction_id)->lockForUpdate()->first();
@@ -56,8 +87,8 @@ class PaymentSettlementService
 
             $trx->update(['status' => 'paid', 'paid_at' => now()]);
 
-            foreach ($trx->items()->get() as $item) {
-                $slot = MachineSlot::whereKey($item->slot_id)->lockForUpdate()->first();
+            foreach ($items as $item) {
+                $slot = $lockedSlots[$item->item_id] ?? null;
                 if (! $slot) {
                     continue;
                 }
@@ -98,6 +129,39 @@ class PaymentSettlementService
         }
 
         return $settledNow;
+    }
+
+    /** Catat kasus perlu refund (idempoten per transaksi) dan kirim peringatan WA ke operator aktif. */
+    protected function flagNeedsRefund(Transaction $trx, string $gatewayRef, string $description): void
+    {
+        $alreadyLogged = AuditLog::where('action', self::ISSUE_ACTION)
+            ->where('entity_type', 'transaction')
+            ->where('entity_id', $trx->transaction_id)
+            ->exists();
+
+        if ($alreadyLogged) {
+            return;
+        }
+
+        AuditLog::record(
+            action: self::ISSUE_ACTION,
+            entityType: 'transaction',
+            entityId: $trx->transaction_id,
+            description: $description,
+            actorType: 'system'
+        );
+        Log::warning($description);
+
+        $amount = 'Rp ' . number_format((float) $trx->total_amount, 0, ',', '.');
+        app(OperatorWhatsappNotifier::class)->alertPaymentIssue(
+            "🚨 *PEMBAYARAN PERLU REFUND*\n\n"
+            . "Order: *{$trx->order_code}*\n"
+            . "Nominal: *{$amount}*\n"
+            . "Status order: *{$trx->status}*\n"
+            . "Ref gateway: {$gatewayRef}\n\n"
+            . "{$description}\n\n"
+            . '_HotPay - Notifikasi Operasional_'
+        );
     }
 
     /** Efek samping di luar transaksi DB: kegagalan hardware/WhatsApp tidak boleh membatalkan pembayaran. */

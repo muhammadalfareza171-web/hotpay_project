@@ -11,10 +11,33 @@ use App\Models\User;
 use App\Services\Operator\NotificationService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /** Menambah dan mengubah menu (produk) beserta slot mesin yang menampungnya. */
 class MenuService
 {
+    /** @throws ApiException */
+    protected function assertUniqueName(string $name, ?int $ignoreProductId = null): void
+    {
+        $normalized = mb_strtolower(trim($name));
+        $exists = Product::query()
+            ->when($ignoreProductId !== null, fn ($q) => $q->where('product_id', '!=', $ignoreProductId))
+            ->whereRaw('LOWER(product_name) = ?', [$normalized])
+            ->exists();
+
+        if ($exists) {
+            throw new ApiException("Nama menu \"{$name}\" sudah dipakai. Gunakan nama yang berbeda.", 422);
+        }
+    }
+
+    /** Hapus hanya file unggahan operator (`products/...`); foto bawaan (`menu/...`, `assets/...`, URL) tidak disentuh. */
+    protected function deleteUploadedPhoto(?string $path): void
+    {
+        if ($path && str_starts_with($path, 'products/')) {
+            Storage::disk('public')->delete($path);
+        }
+    }
+
     /**
      * Menu baru ditempatkan di slot yang dipilih; stok slot di-reset ke 0 (tercatat sebagai adjustment).
      *
@@ -22,6 +45,8 @@ class MenuService
      */
     public function create(User $operator, array $data, ?UploadedFile $image = null): Product
     {
+        $this->assertUniqueName((string) $data['product_name']);
+
         return DB::transaction(function () use ($operator, $data, $image) {
             // Slot yang dipilih sedang dipakai pesanan aktif: jangan diganti isinya.
             $target = MachineSlot::whereKey($data['slot_id'])->lockForUpdate()->first();
@@ -90,6 +115,8 @@ class MenuService
      */
     public function update(User $operator, Product $product, array $data, ?UploadedFile $image = null): void
     {
+        $this->assertUniqueName((string) $data['product_name'], $product->product_id);
+
         // Validasi kapasitas SEBELUM menulis apa pun, agar produk & slot tidak setengah tersimpan.
         if (! empty($data['slot_id']) && isset($data['capacity'])) {
             $currentStock = (int) MachineSlot::whereKey($data['slot_id'])->value('stock_qty');
@@ -98,7 +125,10 @@ class MenuService
             }
         }
 
-        DB::transaction(function () use ($operator, $product, $data, $image) {
+        $oldPrice = (int) round((float) $product->price);
+        $oldImage = $product->image_url;
+
+        DB::transaction(function () use ($operator, $product, $data, $image, $oldPrice, $oldImage) {
             $attrs = [
                 'product_name' => $data['product_name'],
                 'category' => $data['category'] ?? $product->category,
@@ -119,6 +149,23 @@ class MenuService
                 $attrs['image_url'] = $image->store('products', 'public');
             }
             $product->update($attrs);
+
+            if ($image && $oldImage !== $product->image_url) {
+                $this->deleteUploadedPhoto($oldImage);
+            }
+
+            $newPrice = (int) round((float) $product->price);
+            if ($newPrice !== $oldPrice) {
+                AuditLog::record(
+                    action: 'PRODUCT_PRICE_CHANGE',
+                    entityType: 'product',
+                    entityId: $product->product_id,
+                    description: "Harga {$product->product_name}: Rp " . number_format($oldPrice, 0, ',', '.')
+                        . ' -> Rp ' . number_format($newPrice, 0, ',', '.'),
+                    actorType: 'operator',
+                    userId: $operator->user_id
+                );
+            }
 
             if (! empty($data['slot_id'])) {
                 $targetSlot = MachineSlot::whereKey($data['slot_id'])->lockForUpdate()->first();
@@ -205,7 +252,9 @@ class MenuService
 
             $name = $product->product_name;
             $id = $product->product_id;
+            $imagePath = $product->image_url;
             $product->delete();
+            $this->deleteUploadedPhoto($imagePath);
 
             AuditLog::record(
                 action: 'PRODUCT_DELETE',

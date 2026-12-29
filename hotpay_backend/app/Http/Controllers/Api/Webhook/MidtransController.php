@@ -75,7 +75,13 @@ class MidtransController extends Controller
                 return ApiResponse::error('Amount mismatch', 422);
             }
 
-            $this->settlement->settle($transaction, $gatewayRef);
+            $settled = $this->settlement->settle($transaction, $gatewayRef);
+            $freshStatus = $transaction->fresh()->status;
+            if (! $settled && in_array($freshStatus, ['cancelled', 'failed', 'expired'], true)) {
+                $callback->update(['note' => "Status: {$txStatus} (perlu ditinjau / refund)", 'processed_at' => now()]);
+
+                return ApiResponse::success(null, 'Pembayaran diterima pada pesanan tidak aktif dan perlu ditinjau untuk refund.');
+            }
         } elseif (in_array($txStatus, ['deny', 'cancel'], true)) {
             $this->settlement->cancel($transaction, 'cancelled', 'Notifikasi gateway: ' . $txStatus);
         } elseif ($txStatus === 'expire') {

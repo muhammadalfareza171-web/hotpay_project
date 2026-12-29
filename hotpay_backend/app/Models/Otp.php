@@ -16,7 +16,6 @@ class Otp extends Model
     protected $fillable = [
         'phone',
         'otp_code',
-        'request_id',
         'action',
         'status',
         'attempts',

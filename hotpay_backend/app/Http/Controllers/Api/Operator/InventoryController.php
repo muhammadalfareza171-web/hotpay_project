@@ -26,6 +26,7 @@ class InventoryController extends Controller
         $rows = DB::table('machine_slots')
             ->join('products', 'machine_slots.product_id', '=', 'products.product_id')
             ->join('machines', 'machine_slots.machine_id', '=', 'machines.machine_id')
+            ->where('machine_slots.is_active', true)
             ->whereColumn('machine_slots.stock_qty', '<=', 'machine_slots.low_stock_threshold')
             ->orderBy('machine_slots.stock_qty')
             ->select(

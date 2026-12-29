@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Operator\MenuController;
 use App\Http\Controllers\Api\Operator\MenuDraftController;
 use App\Http\Controllers\Api\Operator\NotificationController;
 use App\Http\Controllers\Api\Operator\OrderController;
+use App\Http\Controllers\Api\Operator\PaymentIssueController;
 use App\Http\Controllers\Api\Operator\ProductStatusController;
 use App\Http\Controllers\Api\Operator\ProfileController;
 use App\Http\Controllers\Api\Operator\RevenueController;
@@ -65,8 +66,10 @@ Route::middleware(['auth:sanctum', 'role:operator'])->group(function () {
 
         Route::post('/product/{product_id}/toggle', [ProductStatusController::class, 'toggle'])->whereNumber('product_id');
 
-        // Pemantauan pesanan + kendali manual proses mesin
+        // Pemantauan pesanan, ekspor, pembayaran bermasalah, + kendali manual proses mesin
+        Route::get('/payments/issues', [PaymentIssueController::class, 'index']);
         Route::get('/orders', [OrderController::class, 'index']);
+        Route::get('/orders/export', [OrderController::class, 'export']);
         Route::get('/orders/{orderCode}', [OrderController::class, 'show']);
         Route::post('/orders/{orderCode}/process', [OrderController::class, 'control']);
 

@@ -5,6 +5,8 @@ namespace App\Services\Operator;
 use App\Models\MachineSlot;
 use App\Models\Notification;
 use App\Models\User;
+use App\Services\Whatsapp\OperatorWhatsappNotifier;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Layanan notifikasi operasional (KF10):
@@ -68,16 +70,22 @@ class NotificationService
         // Jenis lain untuk slot ini tidak berlaku lagi (mis. dari "menipis" menjadi "habis").
         $this->resolveFor($slot, array_values(array_diff(self::TYPES, [$content['type']])));
 
+        $useEpisodes = $this->supportsResolved();
+        $newlyNotified = collect();
+
         foreach (User::operators()->where('is_active', true)->get() as $operator) {
-            $unread = Notification::where('user_id', $operator->user_id)
+            $activeEpisode = Notification::where('user_id', $operator->user_id)
                 ->where('slot_id', $slot->slot_id)
                 ->where('type', $content['type'])
-                ->where('is_read', false)
+                ->when($useEpisodes, fn ($q) => $q->whereNull('resolved_at'), fn ($q) => $q->where('is_read', false))
+                ->orderByDesc('notification_id')
                 ->first();
 
-            if ($unread) {
-                // Perbarui angka (mis. sisa 3 -> 2) tanpa membuat notifikasi dobel.
-                $unread->update(['title' => $content['title'], 'message' => $content['message']]);
+            if ($activeEpisode) {
+                // Masih dalam episode yang sama: perbarui teks bila belum dibaca, jangan buat dobel.
+                if (! $activeEpisode->is_read) {
+                    $activeEpisode->update(['title' => $content['title'], 'message' => $content['message']]);
+                }
 
                 continue;
             }
@@ -92,20 +100,43 @@ class NotificationService
                 'is_read' => false,
                 'created_at' => now(),
             ]);
+            $newlyNotified->push($operator);
+        }
+
+        if ($newlyNotified->isNotEmpty()) {
+            app(OperatorWhatsappNotifier::class)->alertStock($newlyNotified, $slot, $content);
         }
     }
 
-    /** Tutup (tandai dibaca) notifikasi belum-dibaca untuk slot dengan jenis tertentu. */
+    /** Tutup episode notifikasi stok untuk slot & jenis tertentu (tandai dibaca + resolved_at). */
     public function resolveFor(MachineSlot $slot, array $types): void
     {
         if ($types === []) {
             return;
         }
 
+        $now = now();
+        $useEpisodes = $this->supportsResolved();
+
         Notification::where('slot_id', $slot->slot_id)
             ->whereIn('type', $types)
             ->where('is_read', false)
-            ->update(['is_read' => true, 'read_at' => now()]);
+            ->update(['is_read' => true, 'read_at' => $now] + ($useEpisodes ? ['resolved_at' => $now] : []));
+
+        if ($useEpisodes) {
+            Notification::where('slot_id', $slot->slot_id)
+                ->whereIn('type', $types)
+                ->whereNull('resolved_at')
+                ->update(['resolved_at' => $now]);
+        }
+    }
+
+    /** Kolom `resolved_at` tersedia (migration sudah dijalankan). */
+    public function supportsResolved(): bool
+    {
+        static $supported = null;
+
+        return $supported ??= Schema::hasColumn('notifications', 'resolved_at');
     }
 
     /**
@@ -134,6 +165,7 @@ class NotificationService
             $already = Notification::where('user_id', $operator->user_id)
                 ->where('slot_id', $slot->slot_id)
                 ->where('type', $content['type'])
+                ->when($this->supportsResolved(), fn ($q) => $q->whereNull('resolved_at'))
                 ->exists();
 
             if ($already) {

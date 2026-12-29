@@ -200,6 +200,8 @@ class HotPayApiTest extends TestCase
 
         $this->actingAs($other, 'sanctum')->getJson("/api/transactions/{$code}")->assertStatus(404);
         $this->actingAs($other, 'sanctum')->getJson("/api/transactions/{$code}/process-status")->assertStatus(404);
+        // Riwayat pelanggan hanya menampilkan pesanan yang sudah dibayar.
+        \App\Models\Transaction::where('order_code', $code)->update(['status' => 'paid', 'paid_at' => now()]);
         $this->actingAs($other, 'sanctum')->getJson('/api/orders/history')->assertOk()->assertJsonCount(0, 'data');
         $this->actingAs($owner, 'sanctum')->getJson('/api/orders/history')->assertOk()->assertJsonCount(1, 'data');
     }
