@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/operator_theme.dart';
 import 'package:flutter/services.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/operator_profile_store.dart';
 import '../../../widgets/hotpay_logo.dart';
 import '../profile_operator_screen.dart';
 
@@ -96,31 +97,108 @@ class OperatorAppBar extends StatelessWidget implements PreferredSizeWidget {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  GestureDetector(
-                    onTap: () => Navigator.push(
-                      context,
-                      PageRouteBuilder(
-                        pageBuilder: (context, animation, secondaryAnimation) => const ProfileOperatorScreen(),
-                        transitionsBuilder: (context, animation, secondaryAnimation, child) => SlideTransition(
-                          position: animation.drive(
-                            Tween(begin: const Offset(1, 0), end: Offset.zero).chain(CurveTween(curve: Curves.easeOutCubic)),
-                          ),
-                          child: child,
-                        ),
-                      ),
-                    ),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: const BoxDecoration(color: OpColors.brown, shape: BoxShape.circle),
-                      child: const Icon(Icons.person_outline_rounded, color: Colors.white, size: 20),
-                    ),
-                  ),
+                  const OperatorAvatarButton(size: 36),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Avatar profil operator di AppBar yang otomatis sinkron dengan [OperatorProfileStore].
+class OperatorAvatarButton extends StatefulWidget {
+  final double size;
+  final VoidCallback? onTap;
+
+  const OperatorAvatarButton({
+    super.key,
+    this.size = 34,
+    this.onTap,
+  });
+
+  @override
+  State<OperatorAvatarButton> createState() => _OperatorAvatarButtonState();
+}
+
+class _OperatorAvatarButtonState extends State<OperatorAvatarButton> {
+  @override
+  void initState() {
+    super.initState();
+    OperatorProfileStore.instance.ensureLoaded();
+  }
+
+  void _openProfile() {
+    if (widget.onTap != null) {
+      widget.onTap!();
+      return;
+    }
+    Navigator.push(
+      context,
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) => const ProfileOperatorScreen(),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) => SlideTransition(
+          position: animation.drive(
+            Tween(begin: const Offset(1, 0), end: Offset.zero).chain(CurveTween(curve: Curves.easeOutCubic)),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _fallback() => Container(
+        width: widget.size,
+        height: widget.size,
+        color: OpColors.brown,
+        child: Icon(
+          Icons.person_outline_rounded,
+          color: Colors.white,
+          size: widget.size * 0.56,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: _openProfile,
+      child: ListenableBuilder(
+        listenable: OperatorProfileStore.instance,
+        builder: (context, _) {
+          final url = OperatorProfileStore.instance.avatarUrl;
+          Widget inner;
+          if (url.startsWith('http')) {
+            inner = Image.network(
+              url,
+              width: widget.size,
+              height: widget.size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _fallback(),
+            );
+          } else if (url.startsWith('assets/')) {
+            inner = Image.asset(
+              url,
+              width: widget.size,
+              height: widget.size,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => _fallback(),
+            );
+          } else {
+            inner = _fallback();
+          }
+          return Container(
+            width: widget.size,
+            height: widget.size,
+            decoration: BoxDecoration(
+              color: OpColors.brown,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.9), width: 1.5),
+            ),
+            child: ClipOval(child: inner),
+          );
+        },
       ),
     );
   }

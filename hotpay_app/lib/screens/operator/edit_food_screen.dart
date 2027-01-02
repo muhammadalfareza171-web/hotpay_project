@@ -9,7 +9,6 @@ import 'widgets/operator_chrome.dart';
 import 'revenue_screen.dart';
 import 'widgets/critical_stock_sheet.dart';
 import 'widgets/delete_menu_dialog.dart';
-import 'profile_operator_screen.dart';
 import '../../core/theme/app_colors.dart';
 
 class EditFoodScreen extends StatefulWidget {
@@ -159,10 +158,7 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                         icon: const Icon(Icons.notifications_outlined, color: Color(0xFFD84315), size: 28),
                         onPressed: () => CriticalStockSheet.show(context),
                       ),
-                      InkWell(
-                        onTap: () => Navigator.push(context, PageRouteBuilder(pageBuilder: (c, a1, a2) => const ProfileOperatorScreen(), transitionsBuilder: (c, anim, a2, child) => SlideTransition(position: anim.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeOutCubic))), child: child))),
-                        child: const CircleAvatar(backgroundColor: Color(0xFF8D3B00), radius: 16, child: Icon(Icons.person, color: Colors.white, size: 18)),
-                      ),
+                      const OperatorAvatarButton(size: 32),
                     ],
                   ),
                 ),

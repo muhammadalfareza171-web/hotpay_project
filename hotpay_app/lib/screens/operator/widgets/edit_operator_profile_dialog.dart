@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/operator_profile_store.dart';
 import '../../../widgets/press_bounce.dart';
 
 /// Bottom sheet edit foto profil operator.
@@ -195,6 +196,7 @@ class _EditOperatorProfileDialogState extends State<EditOperatorProfileDialog> {
       ...widget.operatorData,
       ...res.dataMap,
     };
+    OperatorProfileStore.instance.load(updated);
     Navigator.pop(context, updated);
   }
 

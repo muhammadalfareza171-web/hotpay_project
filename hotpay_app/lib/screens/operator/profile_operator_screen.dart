@@ -7,6 +7,7 @@ import 'widgets/critical_stock_sheet.dart';
 import 'widgets/edit_operator_profile_dialog.dart';
 import 'widgets/op_reveal.dart';
 import '../../core/services/api_service.dart';
+import '../../core/utils/operator_profile_store.dart';
 import '../../core/utils/operator_session.dart';
 import '../../core/utils/session.dart';
 import '../../core/utils/guest_mode.dart';
@@ -27,6 +28,7 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
   void initState() {
     super.initState();
     ApiService.getOperatorProfile().then((p) {
+      if (p.isNotEmpty) OperatorProfileStore.instance.load(p);
       if (mounted) setState(() => _op = p);
     });
   }
@@ -42,8 +44,10 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
       operatorData: _op,
     );
     if (!mounted || updated == null) return;
+    final merged = {..._op, ...updated};
+    OperatorProfileStore.instance.load(merged);
     setState(() {
-      _op = {..._op, ...updated};
+      _op = merged;
     });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(

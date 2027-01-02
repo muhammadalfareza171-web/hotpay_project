@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
+import 'operator_profile_store.dart';
 
 /// Sesi operator HotPay. Kredensial divalidasi oleh server (tidak ada kata sandi di aplikasi).
 class OperatorSession {
@@ -25,11 +26,13 @@ class OperatorSession {
   static void logout() {
     isOperator = false;
     _prefs?.remove(_kOperator);
+    OperatorProfileStore.instance.clear();
     ApiService.logout(operator: true);
   }
 
   static void expire() {
     isOperator = false;
     _prefs?.remove(_kOperator);
+    OperatorProfileStore.instance.clear();
   }
 }

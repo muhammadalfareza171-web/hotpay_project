@@ -4,6 +4,7 @@ import '../../core/theme/operator_theme.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/alert_snooze.dart';
 import '../../core/utils/food_images.dart';
+import '../../core/utils/operator_profile_store.dart';
 import '../../widgets/app_image.dart';
 import '../../widgets/press_bounce.dart';
 import 'inventory_screen.dart';
@@ -129,6 +130,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       _alerts = (results[1] as List<Map<String, dynamic>>?) ?? [];
       final prof = results[2] as Map<String, dynamic>;
       _operator = prof.isEmpty ? null : prof;
+      if (prof.isNotEmpty) OperatorProfileStore.instance.load(prof);
       _loadFailed = dash == null;
       _loading = false;
     });

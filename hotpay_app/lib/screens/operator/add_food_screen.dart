@@ -5,6 +5,7 @@ import '../../core/services/api_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/menu_draft_store.dart';
 import '../../widgets/press_bounce.dart';
+import 'widgets/operator_chrome.dart';
 
 class AddFoodScreen extends StatefulWidget {
   /// Bila diisi, form dibuka dengan isi draf tersebut (lanjutkan draf).
@@ -282,7 +283,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                       ),
                       const Icon(Icons.notifications_outlined, color: Color(0xFFD84315), size: 28),
                       const SizedBox(width: 12),
-                      const CircleAvatar(backgroundColor: Color(0xFF8D3B00), radius: 16, child: Icon(Icons.person, color: Colors.white, size: 18)),
+                      const OperatorAvatarButton(size: 32),
                     ],
                   ),
                 ),
