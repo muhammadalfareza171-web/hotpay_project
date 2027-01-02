@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
+import 'shimmer_box.dart';
 
 class AppImage extends StatelessWidget {
   final String assetPath;
@@ -38,10 +39,10 @@ class AppImage extends StatelessWidget {
                 fit: fit,
                 loadingBuilder: (context, child, progress) {
                   if (progress == null) return child;
-                  return SizedBox(
+                  return ShimmerBox(
                     width: width,
-                    height: height,
-                    child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                    height: height ?? 104,
+                    borderRadius: borderRadius ?? BorderRadius.zero,
                   );
                 },
                 errorBuilder: (context, error, stackTrace) => _buildFallback(),

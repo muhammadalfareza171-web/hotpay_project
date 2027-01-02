@@ -12,6 +12,8 @@ import '../../widgets/app_image.dart';
 import '../../widgets/profile_avatar.dart';
 import '../../widgets/press_bounce.dart';
 import '../../widgets/stagger_reveal.dart';
+import '../../widgets/shimmer_box.dart';
+import '../../widgets/empty_state_view.dart';
 import '../menu/menu_detail_sheet.dart';
 import '../menu/out_of_stock_dialog.dart';
 
@@ -150,69 +152,81 @@ class _HistoryScreenState extends State<HistoryScreen> {
         showProfile: true,
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              StaggerReveal(
-                index: 0,
-                child: ListenableBuilder(
-                  listenable: ProfileStore.instance,
-                  builder: (context, _) => _buildSummaryCard(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              StaggerReveal(index: 1, child: _buildActiveBanner()),
-              const SizedBox(height: 18),
-              StaggerReveal(index: 2, child: _buildSearchBar()),
-              const SizedBox(height: 14),
-              StaggerReveal(index: 3, child: _buildFilters()),
-              const SizedBox(height: 18),
-              const Text(
-                'Riwayat Pesanan',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: _ink,
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (_isLoading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 32),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (orders.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 32),
-                  child: Center(
-                    child: Column(
-                      children: [
-                        Text(
-                          _loadFailed
-                              ? 'Riwayat tidak dapat dimuat. Periksa koneksi lalu coba lagi.'
-                              : 'Belum ada riwayat pesanan.',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                        if (_loadFailed)
-                          TextButton(onPressed: _fetchHistory, child: const Text('Coba Lagi')),
-                      ],
+        child: RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: () async {
+            await _fetchHistory(silent: true);
+            _refreshProfile();
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    StaggerReveal(
+                      index: 0,
+                      child: ListenableBuilder(
+                        listenable: ProfileStore.instance,
+                        builder: (context, _) => _buildSummaryCard(),
+                      ),
                     ),
-                  ),
-                )
-              else
-                for (var i = 0; i < orders.length; i++)
-                  StaggerReveal(
-                    key: ValueKey('hist_${_selectedFilter}_${orders[i].orderId}_$i'),
-                    index: i + 4,
-                    child: _buildOrderCard(orders[i]),
-                  ),
-            ],
+                    const SizedBox(height: 16),
+                    StaggerReveal(index: 1, child: _buildActiveBanner()),
+                    const SizedBox(height: 18),
+                    StaggerReveal(index: 2, child: _buildSearchBar()),
+                    const SizedBox(height: 14),
+                    StaggerReveal(index: 3, child: _buildFilters()),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Riwayat Pesanan',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: _ink,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_isLoading)
+                      const Column(
+                        children: [
+                          HistoryCardSkeleton(),
+                          HistoryCardSkeleton(),
+                          HistoryCardSkeleton(),
+                        ],
+                      )
+                    else if (orders.isEmpty)
+                      EmptyStateView(
+                        icon: _loadFailed
+                            ? Icons.wifi_off_rounded
+                            : Icons.receipt_long_outlined,
+                        title: _loadFailed
+                            ? 'Riwayat Tidak Dapat Dimuat'
+                            : 'Belum Ada Riwayat Pesanan',
+                        message: _loadFailed
+                            ? 'Periksa koneksi internet Anda lalu coba muat ulang.'
+                            : (_searchController.text.trim().isNotEmpty
+                                ? 'Tidak ditemukan transaksi yang cocok dengan "${_searchController.text.trim()}".'
+                                : 'Pesanan yang Anda lakukan di mesin akan tampil di sini.'),
+                        accentColor:
+                            _loadFailed ? AppColors.danger : AppColors.primary,
+                        actionLabel: _loadFailed ? 'Coba Lagi' : null,
+                        onAction: _loadFailed ? _fetchHistory : null,
+                      )
+                    else
+                      for (var i = 0; i < orders.length; i++)
+                        StaggerReveal(
+                          key: ValueKey('hist_${_selectedFilter}_${orders[i].orderId}_$i'),
+                          index: i + 4,
+                          child: _buildOrderCard(orders[i]),
+                        ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

@@ -6,26 +6,45 @@ class KioskStatusView extends StatelessWidget {
   final String kioskName;
   final String statusText;
   final bool isOnline;
+  final bool isLoading;
 
   const KioskStatusView({
     super.key,
     required this.kioskName,
     required this.statusText,
     required this.isOnline,
+    this.isLoading = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final Color bg = isLoading
+        ? Colors.white
+        : (isOnline ? AppColors.kioskBannerBg : const Color(0xFFFEF2F2));
+    final Color border = isLoading
+        ? AppColors.border
+        : (isOnline ? AppColors.kioskBannerBorder : const Color(0xFFFECACA));
+    final Color accent = isLoading
+        ? AppColors.textMuted
+        : (isOnline ? AppColors.success : AppColors.danger);
+    final Color badgeBg = isLoading
+        ? AppColors.surfaceSecondary
+        : (isOnline ? AppColors.kioskBannerBorder : AppColors.dangerLight);
+    final Color badgeText = isLoading
+        ? AppColors.textLight
+        : (isOnline ? const Color(0xFF047857) : const Color(0xFFB91C1C));
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.kioskBannerBg,
+        color: bg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.kioskBannerBorder, width: 1.2),
+        border: Border.all(color: border, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: AppColors.success.withValues(alpha: 0.06),
+            color: accent.withValues(alpha: 0.08),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -38,14 +57,16 @@ class KioskStatusView extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: AppColors.success,
+              color: accent,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Center(
+            child: Center(
               child: Icon(
-                Icons.smart_toy_rounded,
+                isOnline || isLoading
+                    ? Icons.smart_toy_rounded
+                    : Icons.cloud_off_rounded,
                 color: Colors.white,
-                size: 24,
+                size: 22,
               ),
             ),
           ),
@@ -72,10 +93,10 @@ class KioskStatusView extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: AppColors.success,
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: accent,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -96,19 +117,19 @@ class KioskStatusView extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          // Online Badge
+          // Online / Offline Badge
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: AppColors.kioskBannerBorder,
+              color: badgeBg,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              isOnline ? 'ONLINE' : 'OFFLINE',
+              isLoading ? 'CEK...' : (isOnline ? 'ONLINE' : 'OFFLINE'),
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
-                color: isOnline ? const Color(0xFF047857) : AppColors.danger,
+                color: badgeText,
                 letterSpacing: 0.5,
               ),
             ),
@@ -154,6 +175,7 @@ class _KioskStatusCardState extends State<KioskStatusCard> {
         kioskName: 'Kios HotPay',
         statusText: _failed ? 'Status kios tidak dapat dimuat' : 'Memuat status kios...',
         isOnline: false,
+        isLoading: !_failed,
       );
     }
 

@@ -10,6 +10,8 @@ import '../../widgets/status_badge.dart';
 import '../../widgets/kiosk_status_card.dart';
 import '../../widgets/press_bounce.dart';
 import '../../widgets/stagger_reveal.dart';
+import '../../widgets/shimmer_box.dart';
+import '../../widgets/empty_state_view.dart';
 import 'menu_detail_sheet.dart';
 import 'out_of_stock_dialog.dart';
 
@@ -28,9 +30,11 @@ class MenuScreen extends StatefulWidget {
 class _MenuScreenState extends State<MenuScreen> {
   String _selectedCategory = 'Semua';
   final List<String> _categories = ['Semua', 'Makanan Berat', 'Camilan'];
+  final TextEditingController _searchController = TextEditingController();
   List<MenuItem> _allItems = [];
   bool _isLoading = true;
   bool _loadFailed = false;
+  int _kioskRefreshKey = 0;
 
   @override
   void initState() {
@@ -38,8 +42,14 @@ class _MenuScreenState extends State<MenuScreen> {
     _fetchProducts();
   }
 
-  Future<void> _fetchProducts() async {
-    setState(() => _isLoading = true);
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _fetchProducts({bool silent = false}) async {
+    if (!silent) setState(() => _isLoading = true);
     final items = await ApiService.getProducts();
     if (mounted) {
       setState(() {
@@ -50,9 +60,21 @@ class _MenuScreenState extends State<MenuScreen> {
     }
   }
 
+  Future<void> _refreshAll() async {
+    setState(() => _kioskRefreshKey++);
+    await _fetchProducts(silent: true);
+  }
+
   List<MenuItem> get _filteredItems {
-    if (_selectedCategory == 'Semua') return _allItems;
-    return _allItems.where((item) => item.category == _selectedCategory).toList();
+    final query = _searchController.text.trim().toLowerCase();
+    return _allItems.where((item) {
+      if (_selectedCategory != 'Semua' && item.category != _selectedCategory) {
+        return false;
+      }
+      if (query.isEmpty) return true;
+      return item.name.toLowerCase().contains(query) ||
+          item.description.toLowerCase().contains(query);
+    }).toList();
   }
 
   void _onOrderTapped(MenuItem item) {
@@ -81,225 +103,301 @@ class _MenuScreenState extends State<MenuScreen> {
           showBackButton: false,
           showProfile: true,
         ),
-        body: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Kicker Badge
-                    Row(
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: const BoxDecoration(
-                            color: AppColors.success,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Text(
-                          'OTOMATIS & HIGIENIS',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.success,
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 720;
+            final double horizontalPad = isWide
+                ? ((constraints.maxWidth - 920).clamp(32.0, double.infinity)) / 2
+                : 16.0;
 
-                    // Title
-                    const Text(
-                      'Mau makan apa hari ini?',
-                      style: AppTextStyles.displayLarge,
-                    ),
-                    const SizedBox(height: 4),
-
-                    // Subtitle
-                    const Text(
-                      'Pilih makanan hangat segar otomatis dari vending mesin',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textLight,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Orange Promo Card
-                    StaggerReveal(index: 0, child: _buildPromoCard()),
-                    const SizedBox(height: 20),
-
-                    // Section Header: Pilihan Menu & Real-time Stok
-                    StaggerReveal(
-                      index: 1,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            return RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: _refreshAll,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(horizontalPad, 16, horizontalPad, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Kicker Badge
                           Row(
                             children: [
                               Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryLight,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Icon(
-                                  Icons.restaurant_menu_rounded,
-                                  color: AppColors.primary,
-                                  size: 16,
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.success,
+                                  shape: BoxShape.circle,
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 6),
                               const Text(
-                                'Pilihan Menu',
+                                'OTOMATIS & HIGIENIS',
                                 style: TextStyle(
-                                  fontSize: 17,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
+                                  color: AppColors.success,
+                                  letterSpacing: 0.6,
                                 ),
                               ),
                             ],
                           ),
+                          const SizedBox(height: 6),
+
+                          // Title
                           const Text(
-                            'Real-time Stok',
+                            'Mau makan apa hari ini?',
+                            style: AppTextStyles.displayLarge,
+                          ),
+                          const SizedBox(height: 4),
+
+                          // Subtitle
+                          const Text(
+                            'Pilih makanan hangat segar otomatis dari vending mesin',
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
+                              fontSize: 13,
+                              color: AppColors.textLight,
                             ),
                           ),
+                          const SizedBox(height: 16),
+
+                          // Orange Promo Card
+                          StaggerReveal(index: 0, child: _buildPromoCard()),
+                          const SizedBox(height: 20),
+
+                          // Section Header: Pilihan Menu & Real-time Stok
+                          StaggerReveal(
+                            index: 1,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 28,
+                                      height: 28,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primaryLight,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Icon(
+                                        Icons.restaurant_menu_rounded,
+                                        color: AppColors.primary,
+                                        size: 16,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const Text(
+                                      'Pilihan Menu',
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const Text(
+                                  'Real-time Stok',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Search Bar
+                          StaggerReveal(
+                            index: 2,
+                            child: _buildSearchField(),
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Category Filter Chips
+                          StaggerReveal(
+                            index: 3,
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: _categories.map((cat) {
+                                  final isSelected = cat == _selectedCategory;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: ChoiceChip(
+                                      label: Text(cat),
+                                      selected: isSelected,
+                                      onSelected: (val) {
+                                        if (val) {
+                                          setState(() {
+                                            _selectedCategory = cat;
+                                          });
+                                        }
+                                      },
+                                      labelStyle: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : AppColors.textSecondary,
+                                      ),
+                                      selectedColor: AppColors.primary,
+                                      backgroundColor: Colors.white,
+                                      side: BorderSide(
+                                        color: isSelected
+                                            ? AppColors.primary
+                                            : AppColors.border,
+                                        width: 1.2,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      showCheckmark: false,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 8,
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
+                  ),
 
-                    // Category Filter Chips
-                    StaggerReveal(
-                      index: 2,
-                      child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: _categories.map((cat) {
-                          final isSelected = cat == _selectedCategory;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(cat),
-                              selected: isSelected,
-                              onSelected: (val) {
-                                if (val) {
-                                  setState(() {
-                                    _selectedCategory = cat;
-                                  });
-                                }
-                              },
-                              labelStyle: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: isSelected
-                                    ? Colors.white
-                                    : AppColors.textSecondary,
+                  // Menu Items List / Grid
+                  if (_isLoading)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 0),
+                      sliver: isWide
+                          ? SliverGrid(
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                crossAxisSpacing: 14,
+                                mainAxisSpacing: 14,
+                                mainAxisExtent: 168,
                               ),
-                              selectedColor: AppColors.primary,
-                              backgroundColor: Colors.white,
-                              side: BorderSide(
-                                color: isSelected
-                                    ? AppColors.primary
-                                    : AppColors.border,
-                                width: 1.2,
+                              delegate: SliverChildBuilderDelegate(
+                                (context, _) => const MenuCardSkeleton(),
+                                childCount: 4,
                               ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              showCheckmark: false,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
+                            )
+                          : SliverList(
+                              delegate: SliverChildBuilderDelegate(
+                                (context, _) => const MenuCardSkeleton(),
+                                childCount: 3,
                               ),
                             ),
-                          );
-                        }).toList(),
+                    )
+                  else if (_loadFailed)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(horizontalPad, 8, horizontalPad, 16),
+                      sliver: SliverToBoxAdapter(
+                        child: EmptyStateView(
+                          icon: Icons.wifi_off_rounded,
+                          title: 'Menu Tidak Dapat Dimuat',
+                          message:
+                              'Periksa koneksi internet atau pastikan server backend sedang aktif.',
+                          accentColor: AppColors.danger,
+                          actionLabel: 'Coba Lagi',
+                          onAction: _refreshAll,
+                        ),
+                      ),
+                    )
+                  else if (_filteredItems.isEmpty)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(horizontalPad, 8, horizontalPad, 16),
+                      sliver: SliverToBoxAdapter(
+                        child: EmptyStateView(
+                          icon: _searchController.text.trim().isNotEmpty
+                              ? Icons.search_off_rounded
+                              : Icons.fastfood_outlined,
+                          title: _searchController.text.trim().isNotEmpty
+                              ? 'Menu Tidak Ditemukan'
+                              : 'Belum Ada Menu Tersedia',
+                          message: _searchController.text.trim().isNotEmpty
+                              ? 'Tidak ada menu yang cocok dengan "${_searchController.text.trim()}".'
+                              : 'Tidak ada menu pada kategori $_selectedCategory saat ini.',
+                          actionLabel: (_selectedCategory != 'Semua' ||
+                                  _searchController.text.trim().isNotEmpty)
+                              ? 'Tampilkan Semua'
+                              : null,
+                          onAction: () {
+                            setState(() {
+                              _selectedCategory = 'Semua';
+                              _searchController.clear();
+                            });
+                          },
+                        ),
+                      ),
+                    )
+                  else if (isWide)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 14),
+                      sliver: SliverGrid(
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 14,
+                          mainAxisSpacing: 14,
+                          mainAxisExtent: 168,
+                        ),
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) {
+                            final item = _filteredItems[index];
+                            return StaggerReveal(
+                              key: ValueKey('menu_grid_${_selectedCategory}_${item.id}'),
+                              index: index + 4,
+                              child: _buildFoodCard(item, bottomMargin: 0),
+                            );
+                          },
+                          childCount: _filteredItems.length,
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(horizontalPad, 0, horizontalPad, 0),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) {
+                            final item = _filteredItems[index];
+                            return StaggerReveal(
+                              key: ValueKey('menu_${_selectedCategory}_${item.id}'),
+                              index: index + 4,
+                              child: _buildFoodCard(item),
+                            );
+                          },
+                          childCount: _filteredItems.length,
+                        ),
                       ),
                     ),
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                ),
-              ),
-            ),
 
-            // Menu Items List
-            if (_isLoading)
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  ),
-                ),
-              )
-            else if (_loadFailed)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
-                  child: Column(
-                    children: [
-                      const Text(
-                        'Menu tidak dapat dimuat. Periksa koneksi internet / server lalu coba lagi.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton(onPressed: _fetchProducts, child: const Text('Coba Lagi')),
-                    ],
-                  ),
-                ),
-              )
-            else if (_filteredItems.isEmpty)
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(
-                    child: Text(
-                      'Tidak ada menu makanan yang tersedia di mesin.',
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                  // Kiosk status: ikut tergulir di akhir daftar
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      isWide ? (horizontalPad - 16).clamp(0.0, double.infinity) : 0,
+                      0,
+                      isWide ? (horizontalPad - 16).clamp(0.0, double.infinity) : 0,
+                      20,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: KioskStatusCard(key: ValueKey('kiosk_$_kioskRefreshKey')),
                     ),
                   ),
-                ),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final item = _filteredItems[index];
-                      return StaggerReveal(
-                        key: ValueKey('menu_${_selectedCategory}_${item.id}'),
-                        index: index + 3,
-                        child: _buildFoodCard(item),
-                      );
-                    },
-                    childCount: _filteredItems.length,
-                  ),
-                ),
+                ],
               ),
-
-            // Kiosk status: ikut tergulir di akhir daftar (sesuai foto)
-            const SliverPadding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 20),
-              sliver: SliverToBoxAdapter(
-                child: KioskStatusCard(),
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -396,17 +494,77 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
+  Widget _buildSearchField() {
+    final hasQuery = _searchController.text.isNotEmpty;
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: AppColors.softShadow,
+      ),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (_) => setState(() {}),
+        style: const TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+          color: AppColors.textPrimary,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Cari menu makanan (mis. Mie Tarempa, Luti)...',
+          hintStyle: const TextStyle(
+            fontSize: 12.5,
+            color: AppColors.textMuted,
+          ),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: AppColors.textMuted,
+            size: 20,
+          ),
+          suffixIcon: hasQuery
+              ? IconButton(
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {});
+                  },
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: AppColors.textMuted,
+                  ),
+                )
+              : null,
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AppColors.borderLight),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AppColors.borderLight),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
+          ),
+        ),
+      ),
+    );
+  }
+
   // =====================================================
   // FOOD CARD (disamakan dengan foto)
   // =====================================================
 
-  Widget _buildFoodCard(MenuItem item) {
+  Widget _buildFoodCard(MenuItem item, {double bottomMargin = 14}) {
     final bool available = item.isAvailable;
 
     return GestureDetector(
       onTap: () => _onOrderTapped(item),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
+        margin: EdgeInsets.only(bottom: bottomMargin),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: Colors.white,
