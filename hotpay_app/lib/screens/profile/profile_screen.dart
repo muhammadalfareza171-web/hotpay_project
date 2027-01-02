@@ -160,10 +160,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  // =====================================================
-  // KARTU PROFIL
-  // =====================================================
-
   Widget _buildProfileCard() {
     if (GuestMode.isGuest) return _buildGuestCard();
     return Container(
@@ -336,10 +332,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
-
-  // =====================================================
-  // KOMPONEN
-  // =====================================================
 
   Widget _sectionLabel(String text) {
     return Text(

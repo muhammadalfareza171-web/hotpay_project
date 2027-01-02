@@ -65,9 +65,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  // ---------------------------------------------------------------------------
-  // Logika
-  // ---------------------------------------------------------------------------
   _Strength get _strength {
     final p = _passwordController.text;
     if (p.isEmpty) return _Strength.none;
@@ -177,9 +174,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // UI
-  // ---------------------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
     return Scaffold(

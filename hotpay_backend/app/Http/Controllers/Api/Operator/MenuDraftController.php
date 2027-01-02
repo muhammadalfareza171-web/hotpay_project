@@ -120,8 +120,6 @@ class MenuDraftController extends Controller
         return ApiResponse::success(['product_id' => $product->product_id], 'Draf berhasil dijadikan menu utama.', 201);
     }
 
-    // ------------------------------------------------------------------ helper
-
     /** @return array<string, mixed> */
     private function validateDraft(Request $request): array
     {

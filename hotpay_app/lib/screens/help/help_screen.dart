@@ -227,9 +227,6 @@ class _HelpScreenState extends State<HelpScreen> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Kartu operator: status, foto, draf pesan, tombol WhatsApp
-  // ---------------------------------------------------------------------------
   Widget _buildOperatorCard(BuildContext context) {
     return Container(
       width: double.infinity,
@@ -425,9 +422,6 @@ class _HelpScreenState extends State<HelpScreen> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Kartu kontak (telepon / email)
-  // ---------------------------------------------------------------------------
   Widget _buildContactCard({
     required IconData icon,
     required String title,

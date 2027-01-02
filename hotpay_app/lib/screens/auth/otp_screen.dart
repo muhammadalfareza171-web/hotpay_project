@@ -78,9 +78,6 @@ class _OtpScreenState extends State<OtpScreen>
     super.dispose();
   }
 
-  // ---------------------------------------------------------------------------
-  // Logika
-  // ---------------------------------------------------------------------------
   void _startTimer() {
     _timer?.cancel();
     setState(() => _secondsLeft = _resendSeconds);
@@ -206,9 +203,6 @@ class _OtpScreenState extends State<OtpScreen>
     return '$m:$s';
   }
 
-  // ---------------------------------------------------------------------------
-  // UI
-  // ---------------------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
     return Scaffold(

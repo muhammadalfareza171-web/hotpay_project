@@ -4,11 +4,6 @@ import '../core/theme/app_colors.dart';
 import 'hotpay_logo.dart';
 import 'press_bounce.dart';
 
-// =============================================================================
-// Gaya & komponen bersama untuk Login, Register, dan OTP
-// Simpan di: lib/widgets/auth_widgets.dart
-// =============================================================================
-
 class AuthStyle {
   static const Color bg = AppColors.background;
   static const Color header = AppColors.header; // Warna #EAEDFF dengan opacity 85%
@@ -60,10 +55,6 @@ class AuthStyle {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Helper
-// -----------------------------------------------------------------------------
-
 /// Ubah input nomor HP ke bentuk standar tanpa 0 / 62 di depan.
 /// "0812-3456-7890" / "+62 812 3456 7890" -> "81234567890"
 String normalizePhone(String raw) {
@@ -89,9 +80,6 @@ void showAuthSnack(BuildContext context, String message) {
     ..showSnackBar(SnackBar(content: Text(message)));
 }
 
-// -----------------------------------------------------------------------------
-// Header seragam #F5F7FB + tombol kembali + logo
-// -----------------------------------------------------------------------------
 class AuthHeader extends StatelessWidget {
   const AuthHeader({super.key});
 
@@ -137,9 +125,6 @@ class AuthHeader extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Judul dua warna dengan glow oranye + subjudul
-// -----------------------------------------------------------------------------
 class AuthHeading extends StatelessWidget {
   final String dark;
   final String accent;
@@ -245,9 +230,6 @@ class AuthHeading extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Kartu putih
-// -----------------------------------------------------------------------------
 class AuthCard extends StatelessWidget {
   final Widget child;
   const AuthCard({super.key, required this.child});
@@ -274,9 +256,6 @@ class AuthCard extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Transisi halus Masuk <-> Daftar (fade + geser tipis)
-// -----------------------------------------------------------------------------
 class AuthPageRoute<T> extends PageRouteBuilder<T> {
   AuthPageRoute({
     required Widget page,
@@ -307,9 +286,6 @@ class AuthPageRoute<T> extends PageRouteBuilder<T> {
         );
 }
 
-// -----------------------------------------------------------------------------
-// Tab Masuk / Daftar (pill meluncur halus)
-// -----------------------------------------------------------------------------
 class AuthTabToggle extends StatefulWidget {
   final bool loginSelected;
   final VoidCallback onLoginTap;
@@ -421,9 +397,6 @@ class _AuthTabToggleState extends State<AuthTabToggle> {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Label & kolom input
-// -----------------------------------------------------------------------------
 class AuthLabel extends StatelessWidget {
   final String text;
   const AuthLabel(this.text, {super.key});
@@ -618,9 +591,6 @@ class AuthEyeButton extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Tombol utama (gradien oranye)
-// -----------------------------------------------------------------------------
 class AuthPrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
@@ -706,9 +676,6 @@ class AuthPrimaryButton extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Pembatas "─── ATAU ... ───"
-// -----------------------------------------------------------------------------
 class AuthOrDivider extends StatelessWidget {
   final String label;
   const AuthOrDivider(this.label, {super.key});
@@ -737,9 +704,6 @@ class AuthOrDivider extends StatelessWidget {
   }
 }
 
-// -----------------------------------------------------------------------------
-// Deretan chip keunggulan (QRIS, 3 menit, 24 jam)
-// -----------------------------------------------------------------------------
 class AuthFeatureChips extends StatelessWidget {
   const AuthFeatureChips({super.key});
 

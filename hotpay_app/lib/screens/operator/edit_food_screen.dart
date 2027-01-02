@@ -122,9 +122,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
         backgroundColor: const Color(0xFFF8F9FA),
         body: Column(
           children: [
-            // ==========================================
-            // 1. App Bar Dengan Header Menyatu Penuh
-            // ==========================================
             Container(
               color: AppColors.header,
               child: SafeArea(
@@ -165,9 +162,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
               ),
             ),
 
-            // ==========================================
-            // 2. Konten Form Scroll
-            // ==========================================
             Expanded(
               child: SingleChildScrollView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -176,13 +170,11 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Header Judul
                       const Text('Edit Menu & Harga', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
                       const SizedBox(height: 4),
                       const Text('Perbarui detail hidangan, harga jual, dan profil pemanasan kios', style: TextStyle(fontSize: 12, color: Colors.black54)),
                       const SizedBox(height: 24),
 
-                      // --- HEADER PRODUK & TOGGLE AKTIF ---
                       Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 15, offset: const Offset(0, 5))]),
@@ -242,7 +234,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                       ),
                       const SizedBox(height: 24),
 
-                      // --- BAGIAN 1: INFO DASAR ---
                       _buildSectionCard(
                         title: 'Bagian 1: Informasi Dasar Menu',
                         icon: Icons.fastfood_outlined,
@@ -282,7 +273,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // --- BAGIAN 2: SPESIFIKASI PENYAJIAN ---
                       _buildSectionCard(
                         title: 'Bagian 2: Spesifikasi Penyajian Otomatis Mesin Kios',
                         icon: Icons.precision_manufacturing_outlined,
@@ -298,7 +288,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // --- BAGIAN 3: HARGA JUAL ---
                       _buildSectionCard(
                         title: 'Bagian 3: Harga Jual',
                         icon: Icons.payments_outlined,
@@ -312,7 +301,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // --- BAGIAN 4: ALOKASI SLOT ---
                       _buildSectionCard(
                         title: 'Bagian 4: Alokasi Slot Baki & Pemanas',
                         icon: Icons.dns_outlined,
@@ -327,8 +315,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                               child: Text('Slot ${_p['slot_code']} - ${_p['product_name']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87)),
                             ),
                             const SizedBox(height: 16),
-                            
-                            // Kapasitas & Threshold (Dengan Plus Minus Interaktif)
                             Row(
                               children: [
                                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_buildLabelRow('Kapasitas Baki Maks', false, ''), _buildCounterBox(_capacity, (val) => setState(() => _capacity = val))])),
@@ -337,8 +323,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                               ],
                             ),
                             const SizedBox(height: 24),
-                            
-                            // Kontrol Slider Suhu
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -397,8 +381,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                               ],
                             ),
                             const SizedBox(height: 24),
-                            
-                            // Info Durasi
                             const Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -419,7 +401,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
                       ),
                       const SizedBox(height: 32),
 
-                      // --- TOMBOL SUBMIT ---
                       PressBounce(
                         enabled: !_saving,
                         child: Container(
@@ -470,9 +451,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
             ],
           ),
 
-          // ==========================================
-          // 3. Bottom Navigation Bar Terintegrasi
-          // ==========================================
           bottomNavigationBar: OperatorBottomNav(
             currentIndex: 1,
             onTap: (index) {
@@ -489,8 +467,6 @@ class _EditFoodScreenState extends State<EditFoodScreen> {
       );
     }
 
-  // --- WIDGET HELPER ---
-  
   Widget _buildSectionCard({required String title, required IconData icon, required Widget child}) {
     return Container(
       padding: const EdgeInsets.all(20),

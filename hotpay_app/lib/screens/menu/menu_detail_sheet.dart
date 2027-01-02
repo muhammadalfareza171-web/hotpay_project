@@ -53,10 +53,6 @@ class _MenuDetailSheetState extends State<MenuDetailSheet> {
 
   bool get _isSnack => widget.item.category == 'Camilan';
 
-  // =====================================================
-  // POP UP LIHAT GAMBAR
-  // =====================================================
-
   void _showImagePreview(MenuItem item) {
     showDialog(
       context: context,

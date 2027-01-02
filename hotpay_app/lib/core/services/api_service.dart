@@ -81,7 +81,6 @@ class ApiService {
     await prefs.setString(_kBaseUrlKey, _baseUrl);
   }
 
-  // ---------------------------------------------------------------- token
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_kTokenKey);
@@ -119,7 +118,6 @@ class ApiService {
     return headers;
   }
 
-  // ----------------------------------------------------------------- core
   static Future<ApiResult> _send(
     String method,
     String path, {
@@ -221,7 +219,6 @@ class ApiService {
     if (r.ok && token is String && token.isNotEmpty) await saveToken(token);
   }
 
-  // ======================================================== MENU / SPLASH
   /// null = gagal memuat (tampilkan pesan error + tombol coba lagi); [] = memang kosong.
   static Future<List<MenuItem>?> getProducts({String? category}) async {
     final r = await _send('GET', '/products',
@@ -255,7 +252,6 @@ class ApiService {
     return (r.data as List).whereType<Map<String, dynamic>>().toList();
   }
 
-  // ============================================================ AUTH + OTP
   static Future<Map<String, dynamic>> register({
     required String name,
     required String phone,
@@ -357,7 +353,6 @@ class ApiService {
     return r.toLegacy();
   }
 
-  // ========================================================== PROFIL USER
   static Future<UserProfile?> getUserProfile() async {
     final r = await _send('GET', '/user/profile', timeout: const Duration(seconds: 8));
     if (!r.ok || r.data is! Map<String, dynamic>) return null;
@@ -385,7 +380,6 @@ class ApiService {
     );
   }
 
-  // ===================================================== CHECKOUT & ORDER
   static Future<Map<String, dynamic>> checkout({required int productId, int quantity = 1}) async {
     final r = await _send('POST', '/transactions', body: {
       'items': [
@@ -450,7 +444,6 @@ class ApiService {
         timeout: const Duration(seconds: 30), // SMTP lebih lambat dari API biasa
       );
 
-  // ========================================================== OPERATOR
   static Future<Map<String, dynamic>> getOperatorProfile() async {
     final r = await _send('GET', '/operator/profile');
     return r.ok ? r.dataMap : <String, dynamic>{};
@@ -603,7 +596,6 @@ class ApiService {
   }) =>
       _multipart('/operator/product/update/$productId', fields, file: image, fileField: 'image', fileName: 'menu.jpg');
 
-  // ---- Target pendapatan (garis target di grafik), diatur operator ----
   static Future<Map<String, int>?> getOperatorTargets() async {
     final r = await _send('GET', '/operator/settings/targets');
     if (!r.ok) return null;
@@ -616,7 +608,6 @@ class ApiService {
   static Future<ApiResult> updateOperatorTargets({required int daily, required int weekly, required int monthly}) =>
       _send('PUT', '/operator/settings/targets', body: {'daily': daily, 'weekly': weekly, 'monthly': monthly});
 
-  // ---- Draf menu (tersimpan di server, belum aktif / belum memakai slot) ----
   static Future<List<Map<String, dynamic>>> operatorGetDrafts() async {
     final r = await _send('GET', '/operator/drafts');
     if (!r.ok || r.data is! List) return [];

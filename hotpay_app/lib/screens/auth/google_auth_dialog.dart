@@ -96,9 +96,6 @@ class _GoogleAuthDialogState extends State<GoogleAuthDialog> {
     super.dispose();
   }
 
-  // ---------------------------------------------------------------------------
-  // Logika
-  // ---------------------------------------------------------------------------
   GoogleAccount get _current => _accounts[_selected];
 
   String get _firstName => _current.name.split(' ').first;
@@ -141,9 +138,6 @@ class _GoogleAuthDialogState extends State<GoogleAuthDialog> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // UI
-  // ---------------------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);

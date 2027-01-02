@@ -69,8 +69,6 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     return o != null && (o.status == OrderStatus.cooking || o.status == OrderStatus.ready);
   }
 
-  // ---------------------------------------------------------------- aksi
-
   void _snack(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -177,8 +175,6 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     Clipboard.setData(ClipboardData(text: text));
     _snack('Nomor transaksi disalin!');
   }
-
-  // ---------------------------------------------------------------- UI
 
   @override
   Widget build(BuildContext context) {

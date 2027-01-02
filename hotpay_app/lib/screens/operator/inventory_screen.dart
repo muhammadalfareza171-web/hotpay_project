@@ -108,9 +108,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
         backgroundColor: const Color(0xFFF8F9FA),
         body: Column(
           children: [
-            // ==========================================
-            // 1. APP BAR DENGAN BACKGROUND HEADER MENYATU
-            // ==========================================
             Container(
               color: AppColors.header,
               child: SafeArea(
@@ -151,9 +148,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
               ),
             ),
 
-            // ==========================================
-            // 2. KONTEN UTAMA
-            // ==========================================
             Expanded(
               child: CustomScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -253,9 +247,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
             ],
           ),
           
-          // ==========================================
-          // 3. BOTTOM NAVIGATION
-          // ==========================================
           bottomNavigationBar: OperatorBottomNav(
             currentIndex: 1,
             onTap: (index) {
@@ -271,7 +262,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
       );
     }
 
-  // --- WIDGET HELPER ---
   Widget _buildStatCard(String title, String value, String unit, IconData icon, Color iconBg, Color iconColor, Color cardBg, {bool isAlert = false, bool isDanger = false}) {
     final accent = isAlert ? (isDanger ? const Color(0xFFB71C1C) : const Color(0xFFB3411B)) : const Color(0xFF1E1E2C);
     final labelColor = isAlert ? (isDanger ? const Color(0xFFC62828) : const Color(0xFFC2410C)) : const Color(0xFF3B3B4A);
@@ -418,7 +408,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          // progress stok tumbuh dengan animasi
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: progress),
             duration: const Duration(milliseconds: 900),
@@ -436,7 +425,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
               Expanded(
                 child: TextButton.icon(
                   onPressed: () {
-                    // Navigasi ke EditFoodScreen
                     Navigator.push(context, PageRouteBuilder(pageBuilder: (context, animation, secondaryAnimation) => EditFoodScreen(product: raw), transitionsBuilder: (context, animation, secondaryAnimation, child) {
                       return SlideTransition(position: animation.drive(Tween(begin: const Offset(1.0, 0.0), end: Offset.zero).chain(CurveTween(curve: Curves.easeOutCubic))), child: child);
                     })).then((_) => _load());
@@ -451,7 +439,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 child: PressBounce(
                   child: ElevatedButton.icon(
                   onPressed: () {
-                    // Membuka Bottom Sheet Restok Cepat
                     OpPopup.show(context, builder: (c) => QuickRestockSheet(slots: [raw], kioskId: _kioskId, onRestocked: _load));
                   },
                   icon: Icon(isHabis ? Icons.inventory_2_outlined : (isRestockCepat ? Icons.bolt_rounded : Icons.dashboard_customize_outlined), size: 16, color: (isHabis || isRestockCepat) ? Colors.white : const Color(0xFF1E1E2C)),

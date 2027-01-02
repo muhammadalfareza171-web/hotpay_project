@@ -113,9 +113,6 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
         backgroundColor: const Color(0xFFF8F9FA),
         body: Column(
           children: [
-            // ==========================================
-            // 1. App Bar Dengan Header Menyatu Penuh
-            // ==========================================
             Container(
               color: AppColors.header,
               child: SafeArea(
@@ -170,9 +167,6 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
               ),
             ),
 
-            // ==========================================
-            // 2. Konten Utama
-            // ==========================================
             Expanded(
               child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
@@ -180,7 +174,6 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // --- KARTU PROFIL UTAMA ---
                       OpReveal(
                         index: 0,
                         child: Container(
@@ -196,7 +189,6 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                         ),
                         child: Row(
                           children: [
-                            // Avatar dengan tombol pena edit profil di sudut
                             PressBounce(
                               child: GestureDetector(
                                 onTap: _openEditProfile,
@@ -216,7 +208,6 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                                         child: _buildAvatar(width: 72, height: 72),
                                       ),
                                     ),
-                                    // Titik status online/duty di kanan atas
                                     Positioned(
                                       right: 1,
                                       top: 1,
@@ -230,7 +221,6 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                                         ),
                                       ),
                                     ),
-                                    // Tombol pena edit profil di kanan bawah
                                     Positioned(
                                       right: -2,
                                       bottom: -2,
@@ -261,7 +251,6 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                               ),
                             ),
                             const SizedBox(width: 16),
-                            // Info Profil
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -303,7 +292,6 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                       ),
                       const SizedBox(height: 32),
 
-                      // --- PERANGKAT & KIOS TERHUBUNG ---
                       OpReveal(
                         index: 1,
                         child: Column(
@@ -356,7 +344,6 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                       ),
                       const SizedBox(height: 32),
 
-                      // --- ALAT & MANAJEMEN OPERATOR ---
                       OpReveal(
                         index: 2,
                         child: Column(
@@ -411,13 +398,11 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                       ),
                       const SizedBox(height: 32),
 
-                      // --- TOMBOL LOGOUT ---
                       OpReveal(
                         index: 3,
                         child: PressBounce(
                           child: ElevatedButton(
                         onPressed: () {
-                          // Aksi Keluar Akun Operator -> Kembali ke Welcome/Login
                           DashboardScreen.resetCriticalPopup();
                           OperatorSession.logout();
                           Session.expire();
@@ -447,7 +432,6 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
                       ),
                       
                       const SizedBox(height: 40),
-                      // --- FOOTER INFO ---
                       const Center(
                         child: Column(
                           children: [
@@ -468,7 +452,6 @@ class _ProfileOperatorScreenState extends State<ProfileOperatorScreen> {
       );
     }
 
-  // Widget Helper untuk List Menu (Alat & Manajemen)
   Widget _buildListMenu({
     required IconData icon, 
     required Color iconColor, 

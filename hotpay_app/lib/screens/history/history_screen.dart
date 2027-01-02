@@ -31,7 +31,6 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
-  // Warna sesuai desain
   static const Color _bg = AppColors.background;
   static const Color _panel = Color(0xFFEEEDFB);
   static const Color _ink = Color(0xFF1E1B3A);
@@ -233,10 +232,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  // =====================================================
-  // KARTU RINGKASAN USER
-  // =====================================================
-
   Widget _buildSummaryCard() {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -282,7 +277,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ],
                 ),
               ),
-              // SESUAIKAN nama route profil dengan MaterialApp kamu.
               Material(
                 color: _panel,
                 shape: const CircleBorder(),
@@ -365,10 +359,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
     );
   }
-
-  // =====================================================
-  // BANNER PESANAN AKTIF
-  // =====================================================
 
   Widget _buildActiveBanner() {
     final active = ActiveOrder.current.value;
@@ -539,10 +529,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  // =====================================================
-  // SEARCH & FILTER
-  // =====================================================
-
   Widget _buildSearchBar() {
     return TextField(
       controller: _searchController,
@@ -614,10 +600,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  // =====================================================
-  // KARTU RIWAYAT
-  // =====================================================
-
   Widget _buildOrderCard(OrderModel order) {
     final hasItems = order.items.isNotEmpty;
     final item = hasItems ? order.items.first.item : MenuItem.empty;
@@ -635,7 +617,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: id + waktu + status
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -693,7 +674,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Panel item
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
@@ -765,7 +745,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Tombol aksi
           Row(
             children: [
               Expanded(

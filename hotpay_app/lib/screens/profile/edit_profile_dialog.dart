@@ -62,9 +62,6 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
     super.dispose();
   }
 
-  // ---------------------------------------------------------------------------
-  // Logika
-  // ---------------------------------------------------------------------------
   /// Ada foto yang bisa dihapus: foto baru yang dipilih, atau foto tersimpan di server.
   bool get _hasPhoto =>
       _photo != null ||
@@ -232,9 +229,6 @@ class _EditProfileDialogState extends State<EditProfileDialog> {
       ..showSnackBar(const SnackBar(content: Text('Profil berhasil diperbarui')));
   }
 
-  // ---------------------------------------------------------------------------
-  // UI
-  // ---------------------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);

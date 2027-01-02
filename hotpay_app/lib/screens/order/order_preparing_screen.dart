@@ -213,9 +213,6 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Tampilan saat belum ada pesanan aktif
-  // ---------------------------------------------------------------------------
   Widget _buildEmptyState() {
     return Container(
       width: double.infinity,
@@ -343,9 +340,6 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Kartu item: Mie Sagu 1x • Memasak
-  // ---------------------------------------------------------------------------
   Widget _buildItemCard(MenuItem item) {
     return Container(
       padding: const EdgeInsets.all(14),
@@ -460,9 +454,6 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Kartu besar: visual induksi + progress
-  // ---------------------------------------------------------------------------
   Widget _buildStatusCard() {
     return AnimatedBuilder(
       animation: _progressController,
@@ -497,7 +488,6 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
       ),
       child: Column(
         children: [
-          // Visual induksi
           Container(
             width: double.infinity,
             height: 190,
@@ -513,7 +503,6 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Ikon uap panas (berdenyut)
                 AnimatedBuilder(
                   animation: _pulseCurve,
                   builder: (context, _) {
@@ -534,8 +523,6 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
                   },
                 ),
                 const SizedBox(height: 8),
-
-                // Kartu slot + suhu
                 Container(
                   width: 150,
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -598,8 +585,6 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
                   ),
                 ),
                 const SizedBox(height: 10),
-
-                // Garis gelombang panas (bergerak)
                 CustomPaint(
                   size: const Size(130, 22),
                   painter: _WavePainter(_animController),
@@ -608,8 +593,6 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
             ),
           ),
           const SizedBox(height: 16),
-
-          // Badge smart induction
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: BoxDecoration(
@@ -753,9 +736,6 @@ class _OrderPreparingScreenState extends State<OrderPreparingScreen>
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Tombol Kembali ke Menu Utama
-  // ---------------------------------------------------------------------------
   Widget _buildBackButton() {
     return InkWell(
       onTap: _goToMain,

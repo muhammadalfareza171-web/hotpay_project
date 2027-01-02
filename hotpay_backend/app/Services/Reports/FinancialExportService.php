@@ -30,10 +30,6 @@ class FinancialExportService
         'expired' => 'Kedaluwarsa',
     ];
 
-    // =========================================================================
-    // DATA
-    // =========================================================================
-
     /**
      * @return array{
      *   records: array<int, array<string, mixed>>,
@@ -199,10 +195,6 @@ class FinancialExportService
         ];
     }
 
-    // =========================================================================
-    // CSV
-    // =========================================================================
-
     /** @param array<string, mixed> $dataset hasil buildDataset() */
     public function toCsv(array $dataset): string
     {
@@ -268,10 +260,6 @@ class FinancialExportService
         return $csv === false ? '' : $csv;
     }
 
-    // =========================================================================
-    // XLSX
-    // =========================================================================
-
     /** @param array<string, mixed> $dataset hasil buildDataset() */
     public function toXlsx(array $dataset): string
     {
@@ -283,7 +271,7 @@ class FinancialExportService
         $periodText = $this->periodText($meta);
         $subtitle = 'Periode: ' . $meta['period_name'] . '  •  ' . $periodText;
 
-        // ---- agregasi (hanya transaksi yang sudah dibayar) ----
+        // Agregasi hanya transaksi yang sudah dibayar
         $paid = array_values(array_filter($records, fn ($r) => $r['is_paid']));
         $totalRevenue = (int) array_sum(array_column($paid, 'amount'));
         $totalPortions = (int) array_sum(array_column($paid, 'qty'));
@@ -328,7 +316,6 @@ class FinancialExportService
 
         $book = new XlsxWriter();
 
-        // ------------------------------------------------------------------ 1. Ringkasan
         $book->addSheet('Ringkasan', $this->summarySheet(
             $subtitle,
             $meta,
@@ -345,7 +332,6 @@ class FinancialExportService
             ]
         ), $this->summaryOpts());
 
-        // ------------------------------------------------------------------ 2. Transaksi
         $cols = [
             ['h' => 'No', 'w' => 6, 't' => 'int'],
             ['h' => 'Kode Pesanan', 'w' => 22, 't' => 'text'],
@@ -404,7 +390,6 @@ class FinancialExportService
         );
         $book->addSheet('Transaksi', $t['rows'], $t['opts'] + ['tabColor' => 'FFFF6A13', 'dataBars' => $t['dataBars'](19, 'FFFFB38A')]);
 
-        // ------------------------------------------------------------------ 3. Rekap Harian / Bulanan
         $monthly = $this->useMonthly($meta, $byDay);
         if ($monthly) {
             $agg = [];
@@ -477,7 +462,6 @@ class FinancialExportService
         );
         $book->addSheet($rname, $r['rows'], $r['opts'] + ['tabColor' => 'FF1E293B', 'dataBars' => $r['dataBars'](4, 'FFFF6A13')]);
 
-        // ------------------------------------------------------------------ 4. Rekap Menu
         $mcols = [
             ['h' => 'Peringkat', 'w' => 10, 't' => 'int'],
             ['h' => 'Nama Menu', 'w' => 34, 't' => 'text'],
@@ -510,7 +494,6 @@ class FinancialExportService
         );
         $book->addSheet('Rekap Menu', $mm['rows'], $mm['opts'] + ['tabColor' => 'FF10B981', 'dataBars' => $mm['dataBars'](5, 'FF34D399')]);
 
-        // ------------------------------------------------------------------ 5. Rincian Item
         $icols = [
             ['h' => 'No', 'w' => 6, 't' => 'int'],
             ['h' => 'Kode Pesanan', 'w' => 22, 't' => 'text'],
@@ -552,10 +535,6 @@ class FinancialExportService
 
         return $book->build();
     }
-
-    // =========================================================================
-    // Pembangun sheet
-    // =========================================================================
 
     /**
      * Tabel standar: banner judul, subjudul, header berwarna, baris zebra, baris total berumus.
@@ -720,10 +699,6 @@ class FinancialExportService
             'landscape' => true,
         ];
     }
-
-    // =========================================================================
-    // Helper
-    // =========================================================================
 
     private function cellStyle(string $type, $value, bool $alt): string
     {

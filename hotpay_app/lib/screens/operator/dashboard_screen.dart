@@ -142,7 +142,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     return v is num ? v.toInt() : int.tryParse(v?.toString() ?? '') ?? 0;
   }
 
-  // ---------- format ----------
   String _rp(num v) {
     final n = v.round();
     final digits = n.abs().toString();
@@ -283,9 +282,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Sapaan + status online
-  // ---------------------------------------------------------------------------
   Widget _buildGreeting() {
     final name = (_operator?['name']?.toString() ?? 'Operator').split(' ').first;
     final partner = (_operator?['partner_name'] ?? _operator?['business_name'] ?? _operator?['mitra_name'])?.toString();
@@ -332,9 +328,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Kartu kios: status, suhu, jaringan
-  // ---------------------------------------------------------------------------
   Widget _buildMachineStatusCard() {
     final temp = _temperature;
     final latency = _latency;
@@ -478,9 +471,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // 4 kartu ringkasan
-  // ---------------------------------------------------------------------------
   Widget _buildStatGrid() {
     final top = _summary['top_seller']?.toString();
     num? topSold = _num(_summary['top_seller_sold']);
@@ -565,9 +555,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Banner stok menipis
-  // ---------------------------------------------------------------------------
   Widget _buildAlertBanner() {
     final a = _alerts.first;
     final habis = a['is_out_of_stock'] == true;
@@ -629,9 +616,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Makanan terjual hari ini
-  // ---------------------------------------------------------------------------
   Widget _buildSoldTodaySection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

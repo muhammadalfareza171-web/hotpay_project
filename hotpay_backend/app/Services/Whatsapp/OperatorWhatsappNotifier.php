@@ -133,8 +133,6 @@ class OperatorWhatsappNotifier
         return $this->send($operator, $message);
     }
 
-    // ------------------------------------------------------------------ pesan
-
     public function stockMessage(User $operator, MachineSlot $slot, array $content): string
     {
         $slot->loadMissing(['product', 'machine']);
@@ -179,8 +177,6 @@ class OperatorWhatsappNotifier
             })
             ->all();
     }
-
-    // ------------------------------------------------------------- internal
 
     protected function send(User $operator, string $message): bool
     {

@@ -109,7 +109,6 @@ class _RevenueScreenState extends State<RevenueScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  // ---------- data ----------
   Map<String, dynamic> get _summary => _rev?['summary'] is Map ? Map<String, dynamic>.from(_rev!['summary'] as Map) : <String, dynamic>{};
   List<Map<String, dynamic>> get _top => _rev?['top_products'] is List
       ? (_rev!['top_products'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
@@ -128,7 +127,6 @@ class _RevenueScreenState extends State<RevenueScreen> {
     return (l != null && l.isNotEmpty) ? l : _months[DateTime.now().month - 1];
   }
 
-  // ---------- format ----------
   String _rp(num v) {
     final n = v.round();
     final digits = n.abs().toString();
@@ -185,7 +183,6 @@ class _RevenueScreenState extends State<RevenueScreen> {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        // Kartu tren: widget yang SAMA dengan Dashboard (tampilan & efek persis sama)
                         OpReveal(index: 3, child: SalesTrendCard(trends: _rev?['trends'], loading: _loading, onTargetsChanged: _load)),
                         const SizedBox(height: 28),
                         OpReveal(index: 4, child: _buildTopSection()),
@@ -216,9 +213,6 @@ class _RevenueScreenState extends State<RevenueScreen> {
     );
   }
 
-  // =========================================================================
-  // App bar
-  // =========================================================================
   Widget _buildAppBar() {
     return Container(
       color: AppColors.header,
@@ -261,9 +255,6 @@ class _RevenueScreenState extends State<RevenueScreen> {
     );
   }
 
-  // =========================================================================
-  // Header + kartu ringkasan
-  // =========================================================================
   Widget _buildHeader() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -382,9 +373,6 @@ class _RevenueScreenState extends State<RevenueScreen> {
     );
   }
 
-  // =========================================================================
-  // Makanan terlaris bulan ini
-  // =========================================================================
   Widget _buildTopSection() {
     final monthTotal = ((_topPeriod['total_revenue'] as num?) ?? 0).toDouble();
     final topSum = _top.fold<double>(0, (a, e) => a + ((e['total_revenue'] as num?) ?? 0).toDouble());
@@ -469,7 +457,6 @@ class _RevenueScreenState extends State<RevenueScreen> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                // bar progres tumbuh dengan animasi
                 TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: progress),
                   duration: Duration(milliseconds: 800 + delay * 120),
@@ -487,9 +474,6 @@ class _RevenueScreenState extends State<RevenueScreen> {
     );
   }
 
-  // =========================================================================
-  // Pantau transaksi
-  // =========================================================================
   Widget _buildOrdersLink() {
     return Material(
       color: Colors.white,
@@ -525,9 +509,6 @@ class _RevenueScreenState extends State<RevenueScreen> {
     );
   }
 
-  // =========================================================================
-  // Export Excel / CSV
-  // =========================================================================
   Widget _buildExportCard() {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -609,7 +590,6 @@ class _RevenueScreenState extends State<RevenueScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          // Tombol download
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),

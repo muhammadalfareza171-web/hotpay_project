@@ -180,7 +180,6 @@ class _OperatorOrdersScreenState extends State<OperatorOrdersScreen> with Single
 
   Map<String, dynamic> get _summary => _data?['summary'] is Map ? Map<String, dynamic>.from(_data!['summary'] as Map) : <String, dynamic>{};
 
-  // ---------- format ----------
   String _rp(num v) {
     final digits = v.round().abs().toString();
     final buf = StringBuffer();
@@ -293,9 +292,6 @@ class _OperatorOrdersScreenState extends State<OperatorOrdersScreen> with Single
       ..showSnackBar(SnackBar(content: Text('$what disalin'), duration: const Duration(seconds: 1)));
   }
 
-  // =========================================================================
-  // BUILD
-  // =========================================================================
   @override
   Widget build(BuildContext context) {
     return OperatorTheme(
@@ -595,7 +591,6 @@ class _OperatorOrdersScreenState extends State<OperatorOrdersScreen> with Single
     );
   }
 
-  // ---------- isi daftar ----------
   List<Widget> _body() {
     if (_loading && _data == null) return List.generate(4, (_) => const _SkeletonCard());
     if (_data == null) {
@@ -673,7 +668,6 @@ class _OperatorOrdersScreenState extends State<OperatorOrdersScreen> with Single
     );
   }
 
-  // ---------- kartu transaksi ----------
   Widget _orderCard(Map<String, dynamic> o) {
     final st = _style(o['status']?.toString() ?? '');
     final pay = _payStyle(o['payment_status']?.toString() ?? 'pending');
@@ -790,7 +784,6 @@ class _OperatorOrdersScreenState extends State<OperatorOrdersScreen> with Single
         ]),
       );
 
-  // ---------- detail transaksi ----------
   void _showDetail(Map<String, dynamic> o) {
     final st = _style(o['status']?.toString() ?? '');
     final pay = _payStyle(o['payment_status']?.toString() ?? 'pending');

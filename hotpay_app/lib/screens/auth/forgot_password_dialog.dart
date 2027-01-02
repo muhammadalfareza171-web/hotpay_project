@@ -61,9 +61,6 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     super.dispose();
   }
 
-  // ---------------------------------------------------------------------------
-  // Logika
-  // ---------------------------------------------------------------------------
   String get _phoneNormalized => normalizePhone(_phoneController.text);
 
   String get _phoneDisplay {
@@ -166,7 +163,6 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     setState(() => _step = 3);
   }
 
-  // Syarat sandi
   bool get _hasLength => _passwordController.text.length >= 8;
   bool get _hasCase =>
       RegExp(r'[A-Z]').hasMatch(_passwordController.text) &&
@@ -204,9 +200,6 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     setState(() => _step = 4);
   }
 
-  // ---------------------------------------------------------------------------
-  // UI utama
-  // ---------------------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -254,7 +247,6 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     );
   }
 
-  // Baris atas: badge + tombol tutup
   Widget _topRow(Widget badge, {bool center = false}) {
     return Row(
       children: [
@@ -335,9 +327,6 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
         ),
       );
 
-  // ---------------------------------------------------------------------------
-  // LANGKAH 1: nomor WhatsApp
-  // ---------------------------------------------------------------------------
   Widget _buildStep1() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -491,9 +480,6 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // LANGKAH 2: verifikasi OTP
-  // ---------------------------------------------------------------------------
   Widget _buildStep2() {
     final code = _otpController.text;
     final active = code.length.clamp(0, 3);
@@ -587,7 +573,6 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
         ),
         const SizedBox(height: 18),
 
-        // Kotak OTP + input tersembunyi
         Stack(
           alignment: Alignment.center,
           children: [
@@ -814,9 +799,6 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // LANGKAH 3: sandi baru
-  // ---------------------------------------------------------------------------
   Widget _buildStep3() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -930,9 +912,6 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // LANGKAH 4: berhasil
-  // ---------------------------------------------------------------------------
   Widget _buildStep4() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,

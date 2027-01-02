@@ -18,7 +18,6 @@ class AddFoodScreen extends StatefulWidget {
 }
 
 class _AddFoodScreenState extends State<AddFoodScreen> {
-  // State untuk form interaktif
   String _selectedCategory = 'Makanan Berat';
   int _targetTemp = 85; // Default Suhu Panas Maks
   bool _showInMenu = true;
@@ -249,9 +248,6 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
         backgroundColor: const Color(0xFFF8F9FA),
         body: Column(
           children: [
-            // ==========================================
-            // 1. App Bar Dengan Header Menyatu Penuh
-            // ==========================================
             Container(
               color: AppColors.header,
               child: SafeArea(
@@ -290,9 +286,6 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
               ),
             ),
 
-            // ==========================================
-            // 2. Konten Form Scroll
-            // ==========================================
             Expanded(
               child: SingleChildScrollView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -301,7 +294,6 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Header Judul
                       Row(
                         children: [
                           const Icon(Icons.important_devices, size: 14, color: Color(0xFF8D3B00)),
@@ -314,7 +306,6 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                       const Text('Tambah Makanan Baru', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFF1E1E2C))),
                       const SizedBox(height: 24),
 
-                      // --- BAGIAN FOTO ---
                       _buildSectionCard(
                         title: 'Foto Hidangan Kios',
                         icon: Icons.add_a_photo_outlined,
@@ -345,7 +336,6 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // --- BAGIAN 1: INFO DASAR ---
                       _buildSectionCard(
                         stepNum: '1',
                         title: 'Informasi Dasar Menu',
@@ -386,7 +376,6 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // --- BAGIAN 2: SPESIFIKASI PENYAJIAN ---
                       _buildSectionCard(
                         stepNum: '2',
                         title: 'Spesifikasi Penyajian Otomatis Mesin Kios',
@@ -426,7 +415,6 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // --- BAGIAN 3: HARGA ---
                       _buildSectionCard(
                         stepNum: '3',
                         title: 'Harga & Margin Otomatis',
@@ -442,7 +430,6 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // --- BAGIAN 4: ALOKASI SLOT ---
                       _buildSectionCard(
                         stepNum: '4',
                         title: 'Alokasi Slot & Modul Pemanas',
@@ -482,10 +469,6 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                               ],
                             ),
                             const SizedBox(height: 20),
-                            
-                            // ==========================================
-                            // KONTROL SLIDER SUHU (TELAH DIPERBAIKI)
-                            // ==========================================
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -494,11 +477,8 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                               ],
                             ),
                             const SizedBox(height: 16),
-                            
-                            // Pembungkus utama untuk menyatukan baris warna dan teks agar keduanya bisa diklik
                             Row(
                               children: [
-                                // Kolom 55°C
                                 Expanded(
                                   child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
@@ -520,7 +500,7 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                                     ),
                                   ),
                                 ),
-                                // Kolom 68°C (Tanpa spasi di antara baris warnanya agar menyatu lurus)
+                                // Tanpa spasi di antara segmen warna agar menyatu lurus
                                 Expanded(
                                   child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
@@ -541,7 +521,6 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                                     ),
                                   ),
                                 ),
-                                // Kolom 85°C
                                 Expanded(
                                   child: GestureDetector(
                                     behavior: HitTestBehavior.opaque,
@@ -565,13 +544,11 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                                 ),
                               ],
                             )
-                            // ==========================================
                           ],
                         ),
                       ),
                       const SizedBox(height: 16),
 
-                      // --- BAGIAN NOTIFIKASI & SWITCH ---
                       _buildSectionCard(
                         title: 'Ketersediaan & Notifikasi',
                         icon: Icons.visibility_outlined,
@@ -638,7 +615,6 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
                       ),
                       const SizedBox(height: 32),
 
-                      // --- TOMBOL SUBMIT ---
                       Container(
                         width: double.infinity,
                         height: 56,
@@ -687,8 +663,6 @@ class _AddFoodScreenState extends State<AddFoodScreen> {
       )));
   }
 
-  // --- WIDGET HELPER KHUSUS FORM ---
-  
   Widget _buildSectionCard({String? stepNum, IconData? icon, Color? iconColor, String? title, String? subtitle, String? badge, IconData? trailingIcon, required Widget child}) {
     return Container(
       padding: const EdgeInsets.all(20),

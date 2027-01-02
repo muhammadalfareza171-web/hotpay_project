@@ -403,10 +403,6 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
-  // =====================================================
-  // PROMO CARD (tinggi mengikuti isi -> tidak overflow)
-  // =====================================================
-
   Widget _buildPromoCard() {
     return Container(
       width: double.infinity,
@@ -553,10 +549,6 @@ class _MenuScreenState extends State<MenuScreen> {
       ),
     );
   }
-
-  // =====================================================
-  // FOOD CARD (disamakan dengan foto)
-  // =====================================================
 
   Widget _buildFoodCard(MenuItem item, {double bottomMargin = 14}) {
     final bool available = item.isAvailable;

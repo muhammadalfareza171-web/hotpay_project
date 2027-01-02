@@ -18,7 +18,6 @@ class XlsxWriter
     /** @var array<int, array{name: string, rows: array<int, array<int, mixed>>, opts: array<string, mixed>}> */
     private array $sheets = [];
 
-    // ------------------------------------------------------------------ gaya
     private const FONTS = [
         0 => '<font><sz val="10"/><color rgb="FF1E293B"/><name val="Calibri"/></font>',                 // normal
         1 => '<font><b/><sz val="10"/><color rgb="FF1E293B"/><name val="Calibri"/></font>',             // tebal
@@ -173,7 +172,6 @@ class XlsxWriter
         return $this->buildZip($files);
     }
 
-    // --------------------------------------------------------------- styles.xml
     private function stylesXml(string $head): string
     {
         $numFmts = '';
@@ -212,7 +210,6 @@ class XlsxWriter
         return $idx === false ? 0 : (int) $idx;
     }
 
-    // ------------------------------------------------------------------- sheet
     /**
      * @param array<int, array<int, mixed>> $rows
      * @param array<string, mixed> $opts
@@ -331,7 +328,6 @@ class XlsxWriter
         return '<c r="' . $ref . '"' . $sAttr . ' t="inlineStr"><is><t xml:space="preserve">' . $this->esc((string) $value) . '</t></is></c>';
     }
 
-    // ----------------------------------------------------------------- helper
     /** @param int|float $v */
     private function num($v): string
     {
@@ -376,7 +372,6 @@ class XlsxWriter
         return self::colLetterStatic($index);
     }
 
-    // -------------------------------------------------------------------- zip
     /** @param array<string, string> $entries */
     private function buildZip(array $entries): string
     {
